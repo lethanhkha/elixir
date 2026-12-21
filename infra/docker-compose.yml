@@ -1,0 +1,22 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: elixir_pg16
+    restart: unless-stopped
+    ports:
+      - "15432:5432"
+    environment:
+      POSTGRES_USER: elixir
+      POSTGRES_PASSWORD: elixir_dev
+      POSTGRES_DB: elixir_db
+      TZ: Asia/Ho_Chi_Minh
+    volumes:
+      - elixir_pg16_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U elixir -d elixir_db"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  elixir_pg16_data:

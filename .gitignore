@@ -1,0 +1,26 @@
+# Secrets; file mẫu chỉ chứa tên biến và placeholder an toàn
+.env
+.env.*
+!.env.example
+
+# Dependencies, build and local caches
+node_modules/
+dist/
+build/
+.next/
+.vite/
+coverage/
+*.log
+
+# Runtime exports and backups; không đặt migration trong các thư mục này
+backups/
+exports/
+tmp/
+*.dump
+*.sql.gz
+
+# OS & test artifacts
+.DS_Store
+Thumbs.db
+playwright-report/
+test-results/

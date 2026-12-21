@@ -1,0 +1,33 @@
+{
+  "name": "elixir",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "workspaces": [
+    "shared/*",
+    "server",
+    "client"
+  ],
+  "scripts": {
+    "dev:server": "npm run dev --workspace=@elixir/server",
+    "dev:client": "npm run dev --workspace=@elixir/client",
+    "build": "npm run build --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test:unit && npm run test:integration",
+    "test:unit": "npm test --workspace=@elixir/domain",
+    "test:integration": "vitest run tests/integration",
+    "test:e2e": "playwright test",
+    "db:up": "docker compose -f infra/docker-compose.yml up -d",
+    "db:down": "docker compose -f infra/docker-compose.yml down",
+    "db:migrate": "npm run db:migrate --workspace=@elixir/server",
+    "db:seed": "npm run db:seed --workspace=@elixir/server"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.51.1",
+    "typescript": "^5.8.2",
+    "vitest": "^3.0.9"
+  }
+}
