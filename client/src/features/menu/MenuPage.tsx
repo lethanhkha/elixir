@@ -1,0 +1,233 @@
+import type { PublicMenuResponse, PublicProduct } from "@elixir/contracts";
+import { formatVnd, normalizeVietnameseSearch } from "@elixir/domain";
+import { useQuery } from "@tanstack/react-query";
+import { Search, SlidersHorizontal, X } from "lucide-react";
+import { useMemo, useState } from "react";
+import { ElixirHeader } from "../../components/ElixirHeader";
+import { apiFetch } from "../../lib/api";
+import { DrinkCustomizerSheet } from "./DrinkCustomizerSheet";
+import { QuickCartBar } from "./QuickCartBar";
+import { useCartStore } from "./cartStore";
+
+export function MenuPage() {
+  const [searchQuery, setSearchQuery] = useState("");
+  const [customizingProduct, setCustomizingProduct] =
+    useState<PublicProduct | null>(null);
+  const cart = useCartStore();
+
+  const { data: menu, isLoading, isError } = useQuery({
+    queryKey: ["public-menu"],
+    queryFn: () => apiFetch<PublicMenuResponse>("/api/v1/catalog/menu"),
+  });
+
+  const normalizedQuery = normalizeVietnameseSearch(searchQuery);
+
+  const filteredCategories = useMemo(() => {
+    if (!menu) return [];
+    if (!normalizedQuery) return menu.categories;
+    return menu.categories
+      .map((cat) => ({
+        ...cat,
+        products: cat.products.filter((p) => {
+          const haystack = normalizeVietnameseSearch(
+            `${p.name} ${p.description} ${cat.name}`,
+          );
+          return haystack.includes(normalizedQuery);
+        }),
+      }))
+      .filter((cat) => cat.products.length > 0);
+  }, [menu, normalizedQuery]);
+
+  const handleQuickAdd = (product: PublicProduct) => {
+    if (product.temporarilyUnavailable) return;
+    if (product.isConfigurable) {
+      setCustomizingProduct(product);
+      return;
+    }
+    const firstVariant = product.variants[0];
+    if (!firstVariant) return;
+    cart.addItem({
+      productId: product.id,
+      productCode: product.code,
+      productName: product.name,
+      variantId: firstVariant.id,
+      variantLabel: firstVariant.label,
+      selectedOptions: [],
+      unitPriceVnd: firstVariant.basePriceVnd,
+      quantity: 1,
+    });
+  };
+
+  return (
+    <div className="min-h-screen bg-[var(--cream)] text-[var(--ink)]">
+      <ElixirHeader />
+
+      <main className="mx-auto max-w-4xl px-4 pb-28 pt-6">
+        <div className="border-b border-[var(--hairline)] pb-4">
+          <p className="eyebrow">C02 · MENU ĐỒ UỐNG</p>
+          <h1 className="mt-1 font-display text-3xl font-extrabold">
+            Chọn món tại Elixir<span className="text-[var(--coral)]">.</span>
+          </h1>
+        </div>
+
+        {/* Search & Sticky Category Jump Bar */}
+        <div className="sticky top-[82px] z-20 -mx-4 border-b border-[var(--hairline)] bg-[var(--cream)]/95 px-4 py-3 backdrop-blur-sm">
+          <div className="relative">
+            <Search
+              aria-hidden="true"
+              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--slate-muted)]"
+            />
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Tìm món không dấu (vd: tra xoai, ca phe)..."
+              aria-label="Tìm kiếm đồ uống"
+              className="w-full border border-[var(--hairline-strong)] bg-[var(--stone-tint)] py-2.5 pl-9 pr-9 text-sm text-[var(--ink)] placeholder:text-[var(--slate-muted)]"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery("")}
+                aria-label="Xóa từ khóa"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-[var(--slate-muted)] hover:text-[var(--ink)]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            )}
+          </div>
+
+          {menu && menu.categories.length > 0 && (
+            <nav
+              aria-label="Nhảy nhanh nhóm đồ uống"
+              className="mt-2.5 flex gap-2 overflow-x-auto pb-1"
+            >
+              {menu.categories.map((cat) => (
+                <a
+                  key={cat.id}
+                  href={`#${cat.code}`}
+                  className="shrink-0 border border-[var(--hairline)] bg-[var(--cream)] px-3 py-1 text-xs font-semibold text-[var(--ink)] no-underline hover:bg-[var(--stone-tint)]"
+                >
+                  {cat.name}
+                </a>
+              ))}
+            </nav>
+          )}
+        </div>
+
+        {/* Menu List */}
+        {isLoading && (
+          <div className="mt-6 space-y-4">
+            {[1, 2, 3].map((i) => (
+              <div
+                key={i}
+                className="hairline-card h-28 animate-pulse bg-[var(--stone-tint)]/60"
+              />
+            ))}
+          </div>
+        )}
+
+        {isError && (
+          <div className="mt-6 border border-[var(--coral-wash-border)] bg-[var(--coral-wash-bg)] p-4 text-sm">
+            Không tải được thực đơn từ máy chủ. Vui lòng thử lại sau.
+          </div>
+        )}
+
+        {!isLoading && !isError && filteredCategories.length === 0 && (
+          <div className="mt-8 border border-[var(--hairline)] p-6 text-center text-sm text-[var(--slate-muted)]">
+            Không tìm thấy món phù hợp với từ khóa "{searchQuery}".
+          </div>
+        )}
+
+        <div className="mt-6 space-y-10">
+          {filteredCategories.map((cat) => (
+            <section
+              key={cat.id}
+              id={cat.code}
+              className="scroll-mt-44 space-y-3"
+            >
+              <div className="flex items-baseline justify-between border-b border-[var(--hairline)] pb-2">
+                <h2 className="font-display text-xl font-bold">{cat.name}</h2>
+                <span className="text-xs text-[var(--slate-muted)]">
+                  {cat.products.length} món
+                </span>
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-2">
+                {cat.products.map((prod) => {
+                  const basePrice = prod.variants[0]?.basePriceVnd ?? 0;
+                  return (
+                    <article
+                      key={prod.id}
+                      data-testid={`product-card-${prod.code}`}
+                      className={`hairline-card flex flex-col justify-between gap-4 p-4 ${
+                        prod.temporarilyUnavailable ? "opacity-65" : ""
+                      }`}
+                    >
+                      <div>
+                        <div className="flex items-start justify-between gap-3">
+                          <h3 className="font-display text-base font-bold">
+                            {prod.name}
+                          </h3>
+                          <span className="shrink-0 tabular-nums text-sm font-bold">
+                            {formatVnd(basePrice)}
+                          </span>
+                        </div>
+                        <p className="mt-1.5 text-xs text-[var(--slate-muted)]">
+                          {prod.description}
+                        </p>
+                      </div>
+
+                      <div className="flex items-center justify-between gap-2 border-t border-[var(--hairline)] pt-3">
+                        <span className="text-[11px] font-medium text-[var(--slate-muted)]">
+                          {prod.isConfigurable
+                            ? `${prod.variants.length} kích cỡ · Tùy chỉnh`
+                            : prod.variants[0]?.label ?? "Đóng chai"}
+                        </span>
+
+                        {prod.temporarilyUnavailable ? (
+                          <span className="border border-[var(--coral-wash-border)] bg-[var(--coral-wash-bg)] px-2.5 py-1.5 text-xs font-semibold text-[var(--ink)]">
+                            Tạm hết
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => handleQuickAdd(prod)}
+                            className="inline-flex items-center gap-1.5 bg-[var(--ink)] px-3 py-1.5 text-xs font-semibold text-[var(--cream)] hover:opacity-90"
+                          >
+                            {prod.isConfigurable && (
+                              <SlidersHorizontal className="h-3 w-3 text-[var(--coral)]" />
+                            )}
+                            <span>
+                              {prod.isConfigurable ? "Chọn món" : "+ Thêm nhanh"}
+                            </span>
+                          </button>
+                        )}
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            </section>
+          ))}
+        </div>
+      </main>
+
+      {customizingProduct && (
+        <DrinkCustomizerSheet
+          product={customizingProduct}
+          onClose={() => setCustomizingProduct(null)}
+          onConfirm={(item) => cart.addItem(item)}
+        />
+      )}
+
+      <QuickCartBar
+        items={cart.items}
+        totalCount={cart.totalCount}
+        totalVnd={cart.totalVnd}
+        onUpdateQty={cart.updateQuantity}
+        onClear={cart.clearCart}
+      />
+    </div>
+  );
+}

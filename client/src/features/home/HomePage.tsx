@@ -1,0 +1,361 @@
+import type { PublicMenuResponse } from "@elixir/contracts";
+import { formatVnd } from "@elixir/domain";
+import { useQuery } from "@tanstack/react-query";
+import { ArrowLeft, ArrowRight, Pause, Play } from "lucide-react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { useCallback, useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { ElixirHeader } from "../../components/ElixirHeader";
+import { apiFetch } from "../../lib/api";
+
+interface HeroSlide {
+  id: string;
+  eyebrow: string;
+  title: string;
+  subtitle: string;
+  flavorColor: string;
+  flavorName: string;
+  badge: string;
+  notes: string;
+}
+
+const HERO_SLIDES: HeroSlide[] = [
+  {
+    id: "mango",
+    eyebrow: "TRÀ XOÀI · FLAVOR BURST",
+    title: "Bật vị, đổi mood",
+    subtitle:
+      "Trà nhài ủ lạnh cùng puree xoài cát chín vàng, cân bằng thanh mát giữa ngày.",
+    flavorColor: "#E3A33E",
+    flavorName: "Mango Amber",
+    badge: "Bán chạy · Từ 39.000đ",
+    notes: "Puree xoài · Trà nhài · Đá viên trong suốt",
+  },
+  {
+    id: "espresso",
+    eyebrow: "CÀ PHÊ SỮA ĐÁ · FLAVOR BURST",
+    title: "Đậm cà phê, dịu vị sữa",
+    subtitle:
+      "Robusta rang mộc chiết xuất chậm hòa cùng sữa đặc béo vừa, gọn gàng tỉnh táo.",
+    flavorColor: "#563B2E",
+    flavorName: "Roasted Espresso",
+    badge: "Đặc trưng · Từ 35.000đ",
+    notes: "Robusta rang mộc · Sữa đặc · Đá đập",
+  },
+  {
+    id: "avocado",
+    eyebrow: "SINH TỐ BƠ · FLAVOR BURST",
+    title: "Mịn bơ, vị quen thuộc",
+    subtitle:
+      "Bơ sáp Đắk Lắk xay mịn cùng sữa tươi thanh trùng, giữ nguyên độ béo tự nhiên.",
+    flavorColor: "#899D58",
+    flavorName: "Creamy Avocado",
+    badge: "Tươi mỗi ngày · Từ 45.000đ",
+    notes: "Bơ sáp · Sữa tươi · Ít ngọt",
+  },
+];
+
+function HeroArtwork({
+  slide,
+  reducedMotion,
+}: {
+  slide: HeroSlide;
+  reducedMotion: boolean;
+}) {
+  return (
+    <div
+      className="relative flex h-[280px] items-center justify-center border border-[var(--hairline)] bg-[var(--stone-tint)]/55 p-6 sm:h-[340px]"
+      aria-label={`Minh họa ${slide.flavorName}`}
+    >
+      <div
+        className="pointer-events-none absolute inset-4 border border-[var(--hairline)]"
+        aria-hidden="true"
+      />
+      <motion.div
+        key={slide.id}
+        initial={reducedMotion ? false : { opacity: 0, scale: 0.94, y: 10 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        exit={reducedMotion ? undefined : { opacity: 0, scale: 0.96, y: -8 }}
+        transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
+        className="relative flex flex-col items-center gap-4 text-center"
+      >
+        <div
+          className="flex h-36 w-36 items-center justify-center rounded-full border border-[var(--ink)]/20 shadow-none sm:h-44 sm:w-44"
+          style={{
+            background: `radial-gradient(circle at 32% 28%, #FFFDF8 0%, ${slide.flavorColor} 58%, #232720 140%)`,
+          }}
+        >
+          <span className="border border-[var(--cream)]/60 bg-[var(--ink)]/85 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--cream)]">
+            MINH HỌA · 3D READY
+          </span>
+        </div>
+        <p className="text-xs font-medium text-[var(--slate-muted)]">
+          {slide.notes}
+        </p>
+      </motion.div>
+    </div>
+  );
+}
+
+export function HomePage() {
+  const prefersReducedMotion = useReducedMotion() ?? false;
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [isPaused, setIsPaused] = useState(false);
+  const [isHoverOrFocus, setIsHoverOrFocus] = useState(false);
+
+  const effectivePaused = prefersReducedMotion || isPaused || isHoverOrFocus;
+
+  const goNext = useCallback(() => {
+    setActiveIndex((prev) => (prev + 1) % HERO_SLIDES.length);
+  }, []);
+
+  const goPrev = useCallback(() => {
+    setActiveIndex(
+      (prev) => (prev - 1 + HERO_SLIDES.length) % HERO_SLIDES.length,
+    );
+  }, []);
+
+  useEffect(() => {
+    if (effectivePaused) return;
+    const timer = window.setInterval(goNext, 8000);
+    return () => window.clearInterval(timer);
+  }, [effectivePaused, goNext]);
+
+  const { data: menu, isLoading } = useQuery({
+    queryKey: ["public-menu"],
+    queryFn: () => apiFetch<PublicMenuResponse>("/api/v1/catalog/menu"),
+  });
+
+  const slide = HERO_SLIDES[activeIndex] ?? HERO_SLIDES[0]!;
+
+  return (
+    <div className="min-h-screen bg-[var(--cream)] text-[var(--ink)]">
+      <ElixirHeader />
+
+      <main className="mx-auto max-w-6xl px-4 pb-16 pt-6 sm:pt-10">
+        {/* C01 Single Full-Width Flavor Burst Hero */}
+        <section
+          aria-label="Chiến dịch nổi bật Elixir Flavor Burst"
+          tabIndex={0}
+          onMouseEnter={() => setIsHoverOrFocus(true)}
+          onMouseLeave={() => setIsHoverOrFocus(false)}
+          onFocusCapture={() => setIsHoverOrFocus(true)}
+          onBlurCapture={() => setIsHoverOrFocus(false)}
+          onKeyDown={(e) => {
+            if (e.key === "ArrowRight") goNext();
+            if (e.key === "ArrowLeft") goPrev();
+          }}
+          className="hairline-card p-5 sm:p-8"
+        >
+          <div className="grid items-center gap-8 md:grid-cols-12">
+            <div className="md:col-span-6">
+              <AnimatePresence mode="wait">
+                <motion.div
+                  key={slide.id}
+                  initial={prefersReducedMotion ? false : { opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={prefersReducedMotion ? undefined : { opacity: 0, y: -6 }}
+                  transition={{ duration: 0.42, ease: [0.22, 1, 0.36, 1] }}
+                >
+                  <p className="eyebrow mb-3">{slide.eyebrow}</p>
+                  <h1 className="font-display text-4xl font-extrabold leading-[1.08] text-[var(--ink)] sm:text-5xl">
+                    {slide.title}
+                    <span className="text-[var(--coral)]">.</span>
+                  </h1>
+                  <p className="mt-4 max-w-md text-[15px] text-[var(--slate-muted)]">
+                    {slide.subtitle}
+                  </p>
+                  <div className="mt-5 inline-flex items-center gap-2 border border-[var(--hairline)] bg-[var(--stone-tint)] px-3 py-1 text-xs font-medium">
+                    <span
+                      className="h-2 w-2 rounded-full"
+                      style={{ backgroundColor: slide.flavorColor }}
+                    />
+                    <span>{slide.badge}</span>
+                  </div>
+                </motion.div>
+              </AnimatePresence>
+
+              <div className="mt-7 flex flex-wrap items-center gap-3">
+                <Link
+                  to="/menu"
+                  className="inline-flex items-center gap-2 bg-[var(--ink)] px-5 py-3 text-sm font-semibold text-[var(--cream)] no-underline transition-opacity hover:opacity-90"
+                >
+                  <span>Đặt món ngay</span>
+                  <span className="text-[var(--coral)]" aria-hidden="true">
+                    →
+                  </span>
+                </Link>
+                <a
+                  href="#product-shelves"
+                  className="inline-flex items-center gap-2 border border-[var(--hairline)] bg-[var(--cream)] px-5 py-3 text-sm font-medium text-[var(--ink)] no-underline hover:bg-[var(--stone-tint)]"
+                >
+                  Xem 5 nhóm đồ uống
+                </a>
+              </div>
+            </div>
+
+            <div className="md:col-span-6">
+              <AnimatePresence mode="wait">
+                <HeroArtwork
+                  key={slide.id}
+                  slide={slide}
+                  reducedMotion={prefersReducedMotion}
+                />
+              </AnimatePresence>
+            </div>
+          </div>
+
+          {/* Slide Control Bar per DESIGN.md section 6 */}
+          <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-[var(--hairline)] pt-4">
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={goPrev}
+                aria-label="Slide trước"
+                className="inline-flex h-9 w-9 items-center justify-center border border-[var(--hairline)] bg-[var(--cream)] text-[var(--ink)] hover:bg-[var(--stone-tint)]"
+              >
+                <ArrowLeft className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={goNext}
+                aria-label="Slide tiếp theo"
+                className="inline-flex h-9 w-9 items-center justify-center border border-[var(--hairline)] bg-[var(--cream)] text-[var(--ink)] hover:bg-[var(--stone-tint)]"
+              >
+                <ArrowRight className="h-4 w-4" />
+              </button>
+              <span className="ml-2 tabular-nums text-xs font-semibold text-[var(--slate-muted)]">
+                0{activeIndex + 1} / 0{HERO_SLIDES.length}
+              </span>
+            </div>
+
+            <div className="flex items-center gap-2" role="tablist" aria-label="Chọn slide">
+              {HERO_SLIDES.map((s, idx) => {
+                const isActive = idx === activeIndex;
+                return (
+                  <button
+                    key={s.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    aria-label={`Slide ${idx + 1}: ${s.eyebrow}`}
+                    onClick={() => setActiveIndex(idx)}
+                    className={`h-2 transition-all ${
+                      isActive
+                        ? "w-7 bg-[var(--coral)]"
+                        : "w-2 bg-[var(--ink)]/20 hover:bg-[var(--ink)]/40"
+                    }`}
+                  />
+                );
+              })}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setIsPaused((p) => !p)}
+              disabled={prefersReducedMotion}
+              className="inline-flex items-center gap-1.5 border border-[var(--hairline)] px-3 py-1.5 text-xs font-medium text-[var(--ink)] hover:bg-[var(--stone-tint)] disabled:opacity-60"
+            >
+              {effectivePaused ? (
+                <>
+                  <Play className="h-3.5 w-3.5" />
+                  <span>
+                    {prefersReducedMotion ? "Tự chuyển đã tắt" : "Tiếp tục"}
+                  </span>
+                </>
+              ) : (
+                <>
+                  <Pause className="h-3.5 w-3.5" />
+                  <span>Tạm dừng</span>
+                </>
+              )}
+            </button>
+          </div>
+        </section>
+
+        {/* 5 Product Shelves from live API */}
+        <section id="product-shelves" className="mt-12 space-y-8">
+          <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[var(--hairline)] pb-4">
+            <div>
+              <p className="eyebrow">ELIXIR · PHA CHÚT KHÁC BIỆT</p>
+              <h2 className="mt-1 font-display text-2xl font-bold sm:text-3xl">
+                5 nhóm đồ uống tại quầy<span className="text-[var(--coral)]">.</span>
+              </h2>
+            </div>
+            <Link
+              to="/menu"
+              className="inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--ink)] no-underline hover:underline"
+            >
+              <span>Mở toàn bộ menu</span>
+              <span className="text-[var(--coral)]" aria-hidden="true">
+                →
+              </span>
+            </Link>
+          </div>
+
+          {isLoading ? (
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {[1, 2, 3].map((k) => (
+                <div
+                  key={k}
+                  className="hairline-card h-36 animate-pulse bg-[var(--stone-tint)]/50 p-5"
+                />
+              ))}
+            </div>
+          ) : (
+            <div className="space-y-8">
+              {menu?.categories.map((cat) => (
+                <div key={cat.id} className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <h3 className="font-display text-lg font-bold">
+                      {cat.name}
+                    </h3>
+                    <Link
+                      to={`/menu#${cat.code}`}
+                      className="text-xs font-semibold uppercase tracking-wider text-[var(--slate-muted)] hover:text-[var(--ink)]"
+                    >
+                      Xem nhóm →
+                    </Link>
+                  </div>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    {cat.products.map((prod) => {
+                      const minPrice = Math.min(
+                        ...prod.variants.map((v) => v.basePriceVnd),
+                      );
+                      return (
+                        <Link
+                          key={prod.id}
+                          to={`/menu#${cat.code}`}
+                          className="hairline-card flex items-start justify-between gap-4 p-4 text-[var(--ink)] no-underline transition-colors hover:bg-[var(--stone-tint)]/45"
+                        >
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2">
+                              <h4 className="font-display text-base font-bold">
+                                {prod.name}
+                              </h4>
+                              {prod.temporarilyUnavailable && (
+                                <span className="border border-[var(--coral-wash-border)] bg-[var(--coral-wash-bg)] px-1.5 py-0.5 text-[10px] font-semibold uppercase text-[var(--ink)]">
+                                  Tạm hết
+                                </span>
+                              )}
+                            </div>
+                            <p className="mt-1 line-clamp-2 text-xs text-[var(--slate-muted)]">
+                              {prod.description}
+                            </p>
+                          </div>
+                          <span className="shrink-0 tabular-nums text-sm font-bold">
+                            {formatVnd(minPrice)}
+                          </span>
+                        </Link>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      </main>
+    </div>
+  );
+}

@@ -1,0 +1,27 @@
+:root {
+  /* Core Palette — docs/ux/DESIGN.md */
+  --cream: #F7F3E7;
+  --ink: #232720;
+  --coral: #F16D55;
+  --lime: #D8E84F;
+  --sun: #EAC85B;
+
+  /* Flavor Accents */
+  --flavor-mango: #E3A33E;
+  --flavor-espresso: #563B2E;
+  --flavor-avocado: #899D58;
+  --flavor-citrus: #E88A38;
+  --flavor-botanical: #5A7A58;
+
+  /* Surface & Text Roles */
+  --stone-tint: #EAE6DA;
+  --slate-muted: #6A6C63;
+  --hairline: rgba(35, 39, 32, 0.14);
+  --hairline-strong: rgba(35, 39, 32, 0.24);
+  --coral-wash-bg: #FDF1EC;
+  --coral-wash-border: #E4A899;
+
+  /* Typography */
+  --font-display: "Be Vietnam Pro", system-ui, -apple-system, sans-serif;
+  --font-body: "DM Sans", "Be Vietnam Pro", system-ui, sans-serif;
+}
