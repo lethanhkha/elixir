@@ -5,7 +5,21 @@ import type pg from "pg";
 import { createCatalogRoutes } from "./modules/catalog/routes.js";
 import type { AppVariables } from "./modules/identity/middleware.js";
 import { createIdentityRoutes } from "./modules/identity/routes.js";
+import {
+  createMyOrdersRoutes,
+  createOrderRoutes,
+  createPaymentIntentRoutes,
+  createQuoteRoutes,
+} from "./modules/orders/routes.js";
+import {
+  createAttemptRoutes,
+  createPreparationRoutes,
+  createUnitRoutes,
+} from "./modules/preparation/routes.js";
+import { createSessionRoutes } from "./modules/session/routes.js";
+import { createShiftRoutes } from "./modules/shifts/routes.js";
 import type { ElixirDb } from "./platform/db.js";
+import { AppError } from "./platform/errors.js";
 
 export interface CreateAppOptions {
   db: ElixirDb;
@@ -43,10 +57,40 @@ export function createApp(opts: CreateAppOptions) {
     cors({
       origin: opts.corsOrigin,
       credentials: true,
-      allowHeaders: ["Content-Type", "x-csrf-token", "x-request-id"],
+      allowHeaders: [
+        "Content-Type",
+        "x-csrf-token",
+        "x-request-id",
+        "idempotency-key",
+      ],
       allowMethods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     }),
   );
+
+  app.use("/api/v1/session", async (c, next) => {
+    await next();
+    c.header("Cache-Control", "no-store");
+  });
+  app.use("/api/v1/orders/*", async (c, next) => {
+    await next();
+    c.header("Cache-Control", "no-store");
+  });
+  app.use("/api/v1/my/*", async (c, next) => {
+    await next();
+    c.header("Cache-Control", "no-store");
+  });
+  app.use("/api/v1/shifts/*", async (c, next) => {
+    await next();
+    c.header("Cache-Control", "no-store");
+  });
+  app.use("/api/v1/preparation/*", async (c, next) => {
+    await next();
+    c.header("Cache-Control", "no-store");
+  });
+  app.use("/api/v1/payment-intents/*", async (c, next) => {
+    await next();
+    c.header("Cache-Control", "no-store");
+  });
 
   app.get("/health/live", (c) => {
     return c.json({ status: "live" }, 200);
@@ -80,8 +124,79 @@ export function createApp(opts: CreateAppOptions) {
   );
 
   app.route("/api/v1/catalog", createCatalogRoutes(opts.db));
+  app.route(
+    "/api/v1/session",
+    createSessionRoutes({ db: opts.db, isProduction: opts.isProduction }),
+  );
+  app.route(
+    "/api/v1/shifts",
+    createShiftRoutes({
+      db: opts.db,
+      sessionCookieName: opts.sessionCookieName,
+    }),
+  );
+  app.route(
+    "/api/v1/quotes",
+    createQuoteRoutes({
+      db: opts.db,
+      sessionCookieName: opts.sessionCookieName,
+    }),
+  );
+  app.route(
+    "/api/v1/orders",
+    createOrderRoutes({
+      db: opts.db,
+      sessionCookieName: opts.sessionCookieName,
+    }),
+  );
+  app.route(
+    "/api/v1/my/orders",
+    createMyOrdersRoutes({ db: opts.db }),
+  );
+  app.route(
+    "/api/v1/payment-intents",
+    createPaymentIntentRoutes({
+      db: opts.db,
+      sessionCookieName: opts.sessionCookieName,
+    }),
+  );
+  app.route(
+    "/api/v1/preparation",
+    createPreparationRoutes({
+      db: opts.db,
+      sessionCookieName: opts.sessionCookieName,
+    }),
+  );
+  app.route(
+    "/api/v1/attempts",
+    createAttemptRoutes({
+      db: opts.db,
+      sessionCookieName: opts.sessionCookieName,
+    }),
+  );
+  app.route(
+    "/api/v1/units",
+    createUnitRoutes({
+      db: opts.db,
+      sessionCookieName: opts.sessionCookieName,
+    }),
+  );
 
   app.onError((err, c) => {
+    if (err instanceof AppError) {
+      return c.json(
+        {
+          error: {
+            code: err.code,
+            message: err.message,
+            fieldErrors: err.fieldErrors ?? [],
+            requestId: c.get("requestId"),
+          },
+        },
+        err.status as 400 | 401 | 403 | 404 | 409 | 422 | 501,
+      );
+    }
+
     console.error(
       JSON.stringify({
         ts: new Date().toISOString(),

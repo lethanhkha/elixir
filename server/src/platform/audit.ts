@@ -1,5 +1,5 @@
 import { auditLog } from "../../db/schema/index.js";
-import type { ElixirDb } from "./db.js";
+import type { DbOrTx } from "./idempotency.js";
 
 export interface AuditEntryInput {
   actorUserId?: string | null;
@@ -12,7 +12,7 @@ export interface AuditEntryInput {
   safeChanges?: Record<string, unknown> | null;
 }
 
-export async function recordAudit(db: ElixirDb, entry: AuditEntryInput) {
+export async function recordAudit(db: DbOrTx, entry: AuditEntryInput) {
   await db.insert(auditLog).values({
     actorUserId: entry.actorUserId ?? null,
     actorCustomerId: entry.actorCustomerId ?? null,
