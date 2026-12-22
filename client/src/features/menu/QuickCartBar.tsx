@@ -1,6 +1,7 @@
 import { formatVnd } from "@elixir/domain";
 import { ShoppingBag, Trash2 } from "lucide-react";
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import type { CartItem } from "./cartStore";
 
 interface QuickCartBarProps {
@@ -105,13 +106,21 @@ export function QuickCartBar({
           </div>
         </button>
 
-        <button
-          type="button"
-          onClick={() => setExpanded((e) => !e)}
-          className="border border-[var(--cream)]/30 bg-[var(--cream)] px-4 py-2 text-xs font-bold uppercase tracking-wider text-[var(--ink)]"
-        >
-          {expanded ? "Thu gọn giỏ" : "Xem giỏ hàng →"}
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setExpanded((e) => !e)}
+            className="border border-[var(--cream)]/30 bg-[var(--cream)] px-3 py-2 text-xs font-bold uppercase tracking-wider text-[var(--ink)]"
+          >
+            {expanded ? "Thu gọn giỏ" : "Xem giỏ hàng"}
+          </button>
+          <Link
+            to="/cart"
+            className="bg-[var(--lime)] px-4 py-2 text-xs font-bold uppercase tracking-wider text-[var(--ink)]"
+          >
+            Đặt món →
+          </Link>
+        </div>
       </div>
     </div>
   );
