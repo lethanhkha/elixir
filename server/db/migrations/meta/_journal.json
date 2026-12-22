@@ -8,6 +8,13 @@
       "when": 1797862247878,
       "tag": "0000_safe_hitman",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797911175190,
+      "tag": "0001_sloppy_black_widow",
+      "breakpoints": true
     }
   ]
 }
