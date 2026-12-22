@@ -13,9 +13,39 @@ const StaffLoginPage = lazy(() =>
     default: m.StaffLoginPage,
   })),
 );
-const StaffHomePlaceholder = lazy(() =>
-  import("../features/staff-auth/StaffHomePlaceholder").then((m) => ({
-    default: m.StaffHomePlaceholder,
+const StaffHubPage = lazy(() =>
+  import("../features/staff/StaffHubPage").then((m) => ({
+    default: m.StaffHubPage,
+  })),
+);
+const PosPage = lazy(() =>
+  import("../features/staff/pos/PosPage").then((m) => ({
+    default: m.PosPage,
+  })),
+);
+const StaffOrdersPage = lazy(() =>
+  import("../features/staff/orders/StaffOrdersPage").then((m) => ({
+    default: m.StaffOrdersPage,
+  })),
+);
+const StaffOrderDetailPage = lazy(() =>
+  import("../features/staff/orders/StaffOrderDetailPage").then((m) => ({
+    default: m.StaffOrderDetailPage,
+  })),
+);
+const KdsQueuePage = lazy(() =>
+  import("../features/staff/kds/KdsQueuePage").then((m) => ({
+    default: m.KdsQueuePage,
+  })),
+);
+const ShiftPage = lazy(() =>
+  import("../features/staff/shifts/ShiftPage").then((m) => ({
+    default: m.ShiftPage,
+  })),
+);
+const ShiftClosePage = lazy(() =>
+  import("../features/staff/shifts/ShiftClosePage").then((m) => ({
+    default: m.ShiftClosePage,
   })),
 );
 
@@ -37,6 +67,7 @@ export function AppRouter() {
         <Route path="/checkout" element={<CheckoutPage />} />
         <Route path="/orders/:id/payment" element={<PaymentStatusPage />} />
         <Route path="/orders/:id" element={<OrderTrackingPage />} />
+
         <Route
           path="/staff/login"
           element={
@@ -49,7 +80,55 @@ export function AppRouter() {
           path="/staff"
           element={
             <Suspense fallback={<StaffLoadingFallback />}>
-              <StaffHomePlaceholder />
+              <StaffHubPage />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/staff/pos"
+          element={
+            <Suspense fallback={<StaffLoadingFallback />}>
+              <PosPage />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/staff/orders"
+          element={
+            <Suspense fallback={<StaffLoadingFallback />}>
+              <StaffOrdersPage />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/staff/orders/:id"
+          element={
+            <Suspense fallback={<StaffLoadingFallback />}>
+              <StaffOrderDetailPage />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/staff/kds"
+          element={
+            <Suspense fallback={<StaffLoadingFallback />}>
+              <KdsQueuePage />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/staff/shifts"
+          element={
+            <Suspense fallback={<StaffLoadingFallback />}>
+              <ShiftPage />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/staff/shifts/:id/close"
+          element={
+            <Suspense fallback={<StaffLoadingFallback />}>
+              <ShiftClosePage />
             </Suspense>
           }
         />
