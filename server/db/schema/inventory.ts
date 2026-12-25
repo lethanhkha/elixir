@@ -12,6 +12,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
+import { users } from "./identity";
 
 export const baseUnitEnum = pgEnum("base_unit", ["G", "ML", "UNIT"]);
 export const inventoryKindEnum = pgEnum("inventory_kind", [
@@ -34,6 +35,10 @@ export const stockDocTypeEnum = pgEnum("stock_doc_type", [
   "REVERSAL",
 ]);
 export const stockDocStateEnum = pgEnum("stock_doc_state", ["DRAFT", "POSTED"]);
+export const goodsReceiptSourceEnum = pgEnum("goods_receipt_source", [
+  "OPENING",
+  "SUPPLIER",
+]);
 
 export const inventoryItems = pgTable("inventory_items", {
   id: uuid("id").defaultRandom().primaryKey(),
@@ -137,6 +142,7 @@ export const stockMovements = pgTable(
       .notNull()
       .references(() => lots.id, { onDelete: "restrict" }),
     lineNo: integer("line_no").notNull(),
+    preparationAttemptId: uuid("preparation_attempt_id"),
     qtyDelta: numeric("qty_delta", { precision: 20, scale: 6 }).notNull(),
     valueDelta: numeric("value_delta", { precision: 24, scale: 6 }).notNull(),
     occurredAt: timestamp("occurred_at", { withTimezone: true }).notNull().defaultNow(),
@@ -148,5 +154,47 @@ export const stockMovements = pgTable(
       table.lineNo,
     ),
     index("stock_movements_lot_time_idx").on(table.lotId, table.occurredAt),
+    index("stock_movements_attempt_idx").on(table.preparationAttemptId),
   ],
 );
+
+export const suppliers = pgTable("suppliers", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  code: text("code").notNull().unique(),
+  displayName: text("display_name").notNull(),
+  active: boolean("active").notNull().default(true),
+  contactNote: text("contact_note"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const goodsReceipts = pgTable("goods_receipts", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  supplierId: uuid("supplier_id").references(() => suppliers.id, {
+    onDelete: "restrict",
+  }),
+  source: goodsReceiptSourceEnum("source").notNull(),
+  stockDocumentId: uuid("stock_document_id")
+    .notNull()
+    .references(() => stockDocuments.id, { onDelete: "restrict" }),
+  note: text("note"),
+  receivedBy: uuid("received_by")
+    .notNull()
+    .references(() => users.id, { onDelete: "restrict" }),
+  receivedAt: timestamp("received_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const goodsReceiptLines = pgTable("goods_receipt_lines", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  receiptId: uuid("receipt_id")
+    .notNull()
+    .references(() => goodsReceipts.id, { onDelete: "restrict" }),
+  itemId: uuid("item_id")
+    .notNull()
+    .references(() => inventoryItems.id, { onDelete: "restrict" }),
+  lotId: uuid("lot_id")
+    .notNull()
+    .references(() => lots.id, { onDelete: "restrict" }),
+  qtyBase: numeric("qty_base", { precision: 20, scale: 6 }).notNull(),
+  totalValue: numeric("total_value", { precision: 24, scale: 6 }).notNull(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }),
+});

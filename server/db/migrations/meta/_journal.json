@@ -15,6 +15,13 @@
       "when": 1797911175190,
       "tag": "0001_sloppy_black_widow",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798200927763,
+      "tag": "0002_parched_mariko_yashida",
+      "breakpoints": true
     }
   ]
 }
