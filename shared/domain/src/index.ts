@@ -3,3 +3,4 @@ export * from "./money.js";
 export * from "./quote.js";
 export * from "./quote-hash.js";
 export * from "./order-state.js";
+export * from "./fefo.js";

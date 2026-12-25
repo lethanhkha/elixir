@@ -147,8 +147,19 @@ export const PaymentIntentResponseSchema = z.object({
   changeVnd: z.string().nullable(),
   txnRef: z.string(),
   settledAt: z.string().datetime().nullable(),
+  redirectUrl: z.string().nullable().optional(),
 });
 export type PaymentIntentResponse = z.infer<typeof PaymentIntentResponseSchema>;
+
+export const MockPaymentNotifyRequestSchema = z.object({
+  intentId: z.string().uuid(),
+  txnRef: z.string().min(1),
+  outcome: z.enum(["SUCCEEDED", "FAILED"]),
+  providerRequestKey: z.string().min(1).max(128),
+});
+export type MockPaymentNotifyRequest = z.infer<
+  typeof MockPaymentNotifyRequestSchema
+>;
 
 export const OrderUnitStaffSchema = OrderUnitCustomerSchema.extend({
   currentAttemptId: z.string().uuid().nullable(),

@@ -5,3 +5,5 @@ export * from "./session.js";
 export * from "./orders.js";
 export * from "./preparation.js";
 export * from "./shifts.js";
+export * from "./inventory.js";
+export * from "./reports.js";
