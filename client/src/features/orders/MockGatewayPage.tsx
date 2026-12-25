@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, ShieldAlert, XCircle } from "lucide-react";
 import { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
@@ -5,6 +6,7 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 export function MockGatewayPage() {
   const [params] = useSearchParams();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const intentId = params.get("intentId") ?? "";
   const txnRef = params.get("txnRef") ?? "";
   const orderId = params.get("orderId") ?? "";
@@ -32,6 +34,11 @@ export function MockGatewayPage() {
           error?: { message?: string };
         } | null;
         throw new Error(err?.error?.message ?? "Không thể gửi kết quả thanh toán.");
+      }
+      if (orderId) {
+        await queryClient.invalidateQueries({
+          queryKey: ["customer-order", orderId],
+        });
       }
       navigate(orderId ? `/orders/${orderId}` : "/menu", { replace: true });
     } catch (e) {
