@@ -15,10 +15,13 @@ import {
 import {
   acceptOrder,
   createCashPaymentIntent,
+  createMockPaymentIntent,
   createOrder,
   createQuote,
   getCustomerOrderDetail,
+  getPaymentIntentDetail,
   getStaffOrderDetail,
+  handleMockPaymentNotify,
   listCustomerOrders,
   listStaffOrders,
   rejectOrder,
@@ -191,9 +194,7 @@ export function createPaymentIntentRoutes(opts: {
 
   router.post(
     "/",
-    requireStaffSession(opts.db, opts.sessionCookieName),
-    requireCsrf(),
-    requireRoles(["CASHIER", "MANAGER", "OWNER"]),
+    requireActorSession(opts.db, opts.sessionCookieName),
     async (c) => {
       const idempotencyKey = c.req.header("idempotency-key")?.trim();
       if (!idempotencyKey) {
@@ -203,8 +204,48 @@ export function createPaymentIntentRoutes(opts: {
           "Thiếu header Idempotency-Key.",
         );
       }
-      const body = await c.req.json().catch(() => null);
-      const staff = c.get("staffSession")!;
+      const body = (await c.req.json().catch(() => null)) as {
+        method?: string;
+      } | null;
+      const staff = c.get("staffSession");
+      const customer = c.get("customerSession");
+      const isStaffPrivileged = Boolean(
+        staff?.user.roles.some((r) =>
+          ["CASHIER", "MANAGER", "OWNER"].includes(r),
+        ),
+      );
+
+      if (body?.method === "MOCK") {
+        const result = await createMockPaymentIntent(
+          opts.db,
+          {
+            userId: staff?.user.id,
+            customerId: customer?.customerId,
+            isStaffPrivileged,
+          },
+          body,
+          idempotencyKey,
+          c.get("requestId"),
+        );
+        return c.json({ data: result.body }, result.status as 201);
+      }
+
+      if (body?.method === "VNPAY") {
+        throw new AppError(
+          501,
+          "NOT_IMPLEMENTED",
+          "VNPAY sandbox cần cấu hình merchant credentials.",
+        );
+      }
+
+      if (!staff || !isStaffPrivileged) {
+        throw new AppError(
+          403,
+          "FORBIDDEN",
+          "Chỉ thu ngân/quản lý mới được thu tiền mặt.",
+        );
+      }
+
       const result = await createCashPaymentIntent(
         opts.db,
         staff.user.id,
@@ -215,6 +256,43 @@ export function createPaymentIntentRoutes(opts: {
       return c.json({ data: result.body }, result.status as 201);
     },
   );
+
+  router.get(
+    "/:id",
+    requireActorSession(opts.db, opts.sessionCookieName, {
+      requireCsrfOnMutation: false,
+    }),
+    async (c) => {
+      const staff = c.get("staffSession");
+      const customer = c.get("customerSession");
+      const isStaffPrivileged = Boolean(
+        staff?.user.roles.some((r) =>
+          ["CASHIER", "MANAGER", "OWNER"].includes(r),
+        ),
+      );
+      const data = await getPaymentIntentDetail(opts.db, c.req.param("id"), {
+        customerId: customer?.customerId,
+        isStaffPrivileged,
+      });
+      return c.json({ data });
+    },
+  );
+
+  return router;
+}
+
+export function createMockPaymentWebhookRoutes(opts: { db: ElixirDb }) {
+  const router = new Hono<{ Variables: OrderVars }>();
+
+  router.post("/notify", async (c) => {
+    const body = await c.req.json().catch(() => null);
+    const data = await handleMockPaymentNotify(
+      opts.db,
+      body,
+      c.get("requestId"),
+    );
+    return c.json({ data });
+  });
 
   return router;
 }

@@ -1,19 +1,26 @@
+import crypto from "node:crypto";
 import {
   AttemptTransitionRequestSchema,
   DeliverUnitRequestSchema,
   type PreparationQueueItem,
 } from "@elixir/contracts";
-import { assertValidAttemptTransition } from "@elixir/domain";
-import { asc, eq, inArray, sql } from "drizzle-orm";
 import {
+  assertValidAttemptTransition,
+  parseStrictDecimal,
+} from "@elixir/domain";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import {
+  costEntries,
   orderUnits,
   orders,
   preparationAttempts,
+  revenueEntries,
   unitEvents,
 } from "../../../db/schema/index.js";
 import { recordAudit } from "../../platform/audit.js";
 import type { ElixirDb } from "../../platform/db.js";
 import { AppError } from "../../platform/errors.js";
+import { consumeReservationsForAttempt } from "../inventory/service.js";
 
 export async function getPreparationQueue(
   db: ElixirDb,
@@ -116,6 +123,9 @@ export async function startAttempt(
     }
 
     const now = new Date();
+    // Consume FEFO reservations and post +WIP cost entry in the same transaction (TX-02)
+    await consumeReservationsForAttempt(tx, attemptId, actorUserId, requestId);
+
     const [updatedAttempt] = await tx
       .update(preparationAttempts)
       .set({
@@ -351,6 +361,71 @@ export async function deliverOrderUnit(
       newState: "DELIVERED",
       actorUserId,
     });
+
+    // TX-03: Recognize revenue ONLY on delivery, and reclassify WIP -> COGS with shared groupId
+    await tx
+      .insert(revenueEntries)
+      .values({
+        orderUnitId: unit.id,
+        kind: "GROSS",
+        signedVnd: unit.grossVnd,
+        occurredAt: now,
+      })
+      .onConflictDoNothing();
+
+    if (unit.discountVnd > 0n) {
+      await tx
+        .insert(revenueEntries)
+        .values({
+          orderUnitId: unit.id,
+          kind: "DISCOUNT",
+          signedVnd: -unit.discountVnd,
+          occurredAt: now,
+        })
+        .onConflictDoNothing();
+    }
+
+    const [wipEntry] = await tx
+      .select()
+      .from(costEntries)
+      .where(
+        and(
+          eq(costEntries.attemptId, attempt.id),
+          eq(costEntries.eventKind, "WIP_INCURRED"),
+          eq(costEntries.classification, "WIP"),
+        ),
+      )
+      .limit(1);
+
+    if (wipEntry && parseStrictDecimal(wipEntry.signedValue).gt(0)) {
+      const groupId = crypto.randomUUID();
+      const val = parseStrictDecimal(wipEntry.signedValue);
+      await tx
+        .insert(costEntries)
+        .values([
+          {
+            attemptId: attempt.id,
+            stockMovementId: wipEntry.stockMovementId,
+            eventKind: "DELIVERED_TO_COGS",
+            classification: "WIP",
+            signedValue: val.negated().toFixed(6),
+            groupId,
+            reason: "Kết chuyển WIP sang giá vốn khi giao ly",
+            occurredAt: now,
+          },
+          {
+            attemptId: attempt.id,
+            stockMovementId: wipEntry.stockMovementId,
+            eventKind: "DELIVERED_TO_COGS",
+            classification: "COGS",
+            signedValue: val.toFixed(6),
+            groupId,
+            reason: "Giá vốn ly đã giao",
+            occurredAt: now,
+          },
+        ])
+        .onConflictDoNothing();
+    }
 
     await recordAudit(tx, {
       actorUserId,

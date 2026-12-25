@@ -5,7 +5,9 @@ import type pg from "pg";
 import { createCatalogRoutes } from "./modules/catalog/routes.js";
 import type { AppVariables } from "./modules/identity/middleware.js";
 import { createIdentityRoutes } from "./modules/identity/routes.js";
+import { createInventoryRoutes } from "./modules/inventory/routes.js";
 import {
+  createMockPaymentWebhookRoutes,
   createMyOrdersRoutes,
   createOrderRoutes,
   createPaymentIntentRoutes,
@@ -16,6 +18,7 @@ import {
   createPreparationRoutes,
   createUnitRoutes,
 } from "./modules/preparation/routes.js";
+import { createReportRoutes } from "./modules/reports/routes.js";
 import { createSessionRoutes } from "./modules/session/routes.js";
 import { createShiftRoutes } from "./modules/shifts/routes.js";
 import type { ElixirDb } from "./platform/db.js";
@@ -88,6 +91,14 @@ export function createApp(opts: CreateAppOptions) {
     c.header("Cache-Control", "no-store");
   });
   app.use("/api/v1/payment-intents/*", async (c, next) => {
+    await next();
+    c.header("Cache-Control", "no-store");
+  });
+  app.use("/api/v1/inventory/*", async (c, next) => {
+    await next();
+    c.header("Cache-Control", "no-store");
+  });
+  app.use("/api/v1/reports/*", async (c, next) => {
     await next();
     c.header("Cache-Control", "no-store");
   });
@@ -180,6 +191,24 @@ export function createApp(opts: CreateAppOptions) {
       db: opts.db,
       sessionCookieName: opts.sessionCookieName,
     }),
+  );
+  app.route(
+    "/api/v1/inventory",
+    createInventoryRoutes({
+      db: opts.db,
+      sessionCookieName: opts.sessionCookieName,
+    }),
+  );
+  app.route(
+    "/api/v1/reports",
+    createReportRoutes({
+      db: opts.db,
+      sessionCookieName: opts.sessionCookieName,
+    }),
+  );
+  app.route(
+    "/api/v1/integrations/mock-payment",
+    createMockPaymentWebhookRoutes({ db: opts.db }),
   );
 
   app.onError((err, c) => {

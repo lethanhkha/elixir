@@ -3,6 +3,7 @@ import {
   AcceptOrderRequestSchema,
   CreateOrderRequestSchema,
   CreatePaymentIntentRequestSchema,
+  MockPaymentNotifyRequestSchema,
   type OrderDetailCustomer,
   type OrderDetailStaff,
   type OrderItemInput,
@@ -35,6 +36,7 @@ import {
   preparationAttempts,
   products,
   productVariants,
+  providerMessages,
   recipeComponents,
   recipeOptionEffects,
   recipeVersions,
@@ -46,6 +48,10 @@ import { recordAudit } from "../../platform/audit.js";
 import type { ElixirDb } from "../../platform/db.js";
 import { AppError } from "../../platform/errors.js";
 import { type DbOrTx, withIdempotency } from "../../platform/idempotency.js";
+import {
+  type AttemptReservationInput,
+  reserveFefoForUnits,
+} from "../inventory/service.js";
 import { getActiveOpenShiftRow } from "../shifts/service.js";
 
 const QUOTE_TTL_MS = 5 * 60 * 1000;
@@ -733,6 +739,7 @@ export async function acceptOrder(
 
         const now = new Date();
         const activeShift = await getActiveOpenShiftRow(tx);
+        const reservationInputs: AttemptReservationInput[] = [];
 
         for (const unit of units) {
           const [recipe] = await tx
@@ -746,6 +753,11 @@ export async function acceptOrder(
             )
             .orderBy(desc(recipeVersions.revision))
             .limit(1);
+
+          const unitComponents: Array<{
+            inventoryItemId: string;
+            qtyBase: string;
+          }> = [];
 
           if (recipe) {
             const baseComps = await tx
@@ -789,6 +801,10 @@ export async function acceptOrder(
                   inventoryItemId: itemId,
                   qtyBase: qtyStr,
                 });
+                unitComponents.push({
+                  inventoryItemId: itemId,
+                  qtyBase: qtyStr,
+                });
               }
             }
           }
@@ -802,13 +818,31 @@ export async function acceptOrder(
             })
             .where(eq(orderUnits.id, unit.id));
 
-          await tx.insert(preparationAttempts).values({
-            orderUnitId: unit.id,
-            attemptNo: 1,
-            kind: "ORIGINAL",
-            state: "QUEUED",
-            acceptedAt: now,
-          });
+          const [attempt] = await tx
+            .insert(preparationAttempts)
+            .values({
+              orderUnitId: unit.id,
+              attemptNo: 1,
+              kind: "ORIGINAL",
+              state: "QUEUED",
+              acceptedAt: now,
+            })
+            .returning();
+
+          if (!attempt) {
+            throw new AppError(
+              500,
+              "INTERNAL_ERROR",
+              "Không thể tạo lượt pha chế.",
+            );
+          }
+
+          if (unitComponents.length > 0) {
+            reservationInputs.push({
+              attemptId: attempt.id,
+              components: unitComponents,
+            });
+          }
 
           await tx.insert(unitEvents).values({
             orderUnitId: unit.id,
@@ -818,6 +852,9 @@ export async function acceptOrder(
             actorUserId,
           });
         }
+
+        // Reserve stock atomically via FEFO (rolls back entire acceptance on INSUFFICIENT_STOCK)
+        await reserveFefoForUnits(tx, reservationInputs);
 
         await tx
           .update(orderBatches)
@@ -1147,4 +1184,378 @@ export async function createCashPaymentIntent(
   });
 
   return { status: outcome.status, body: outcome.body };
+}
+
+export async function createMockPaymentIntent(
+  db: ElixirDb,
+  actor: { customerId?: string; userId?: string; isStaffPrivileged: boolean },
+  rawInput: unknown,
+  idempotencyKey: string,
+  requestId: string,
+): Promise<{ status: number; body: PaymentIntentResponse }> {
+  const parsed = CreatePaymentIntentRequestSchema.safeParse(rawInput);
+  if (!parsed.success) {
+    throw new AppError(422, "INVALID_INPUT", "Dữ liệu thanh toán không hợp lệ.");
+  }
+  const input = parsed.data;
+  const actorScope = actor.userId
+    ? `STAFF:${actor.userId}`
+    : `CUSTOMER:${actor.customerId ?? "anon"}`;
+
+  const outcome = await db.transaction(async (tx) => {
+    return await withIdempotency(
+      tx,
+      {
+        actorScope,
+        operation: "POST:/api/v1/payment-intents:MOCK",
+        key: idempotencyKey,
+        requestBody: input,
+      },
+      async () => {
+        await tx.execute(
+          sql`SELECT id FROM orders WHERE id = ${input.orderId} FOR UPDATE`,
+        );
+        const [order] = await tx
+          .select()
+          .from(orders)
+          .where(eq(orders.id, input.orderId))
+          .limit(1);
+
+        if (!order) {
+          throw new AppError(404, "NOT_FOUND", "Không tìm thấy đơn hàng.");
+        }
+
+        if (!actor.isStaffPrivileged) {
+          let hasAccess =
+            Boolean(actor.customerId) && order.customerId === actor.customerId;
+          if (!hasAccess && actor.customerId) {
+            const [grant] = await tx
+              .select()
+              .from(orderAccess)
+              .where(
+                and(
+                  eq(orderAccess.orderId, order.id),
+                  eq(orderAccess.customerId, actor.customerId),
+                ),
+              )
+              .limit(1);
+            hasAccess = Boolean(grant);
+          }
+          if (!hasAccess) {
+            throw new AppError(404, "NOT_FOUND", "Không tìm thấy đơn hàng.");
+          }
+        }
+
+        if (order.version !== input.expectedVersion) {
+          throw new AppError(
+            409,
+            "VERSION_CONFLICT",
+            "Đơn hàng đã thay đổi, vui lòng tải lại trước khi thanh toán.",
+          );
+        }
+
+        const allUnits = await tx
+          .select()
+          .from(orderUnits)
+          .where(eq(orderUnits.orderId, order.id))
+          .orderBy(asc(orderUnits.ordinal));
+
+        const targetUnits = input.unitIds
+          ? allUnits.filter((u) => input.unitIds!.includes(u.id))
+          : allUnits.filter((u) => u.status !== "CANCELLED");
+
+        if (targetUnits.length === 0) {
+          throw new AppError(
+            409,
+            "INVALID_TRANSITION",
+            "Không có ly hợp lệ để thanh toán.",
+          );
+        }
+
+        const targetIds = targetUnits.map((u) => u.id);
+        const activeAllocations = await tx
+          .select()
+          .from(paymentAllocations)
+          .where(
+            and(
+              inArray(paymentAllocations.orderUnitId, targetIds),
+              inArray(paymentAllocations.state, ["CLAIMED", "CAPTURED"]),
+            ),
+          );
+
+        if (activeAllocations.length > 0) {
+          throw new AppError(
+            409,
+            "PAYMENT_UNRESOLVED",
+            "Đơn hàng đang có giao dịch thanh toán chờ xác minh hoặc đã thu.",
+          );
+        }
+
+        const amountVnd = targetUnits.reduce((sum, u) => sum + u.netVnd, 0n);
+        if (amountVnd <= 0n) {
+          throw new AppError(
+            409,
+            "INVALID_TRANSITION",
+            "Đơn không phát sinh số tiền cần thu.",
+          );
+        }
+
+        const now = new Date();
+        const expiresAt = new Date(now.getTime() + 15 * 60_000);
+        const txnRef = `MOCK-${Date.now()}-${crypto.randomBytes(3).toString("hex")}`;
+
+        const [intent] = await tx
+          .insert(paymentIntents)
+          .values({
+            orderId: order.id,
+            method: "MOCK",
+            state: "PENDING",
+            amountVnd,
+            txnRef,
+            expiresAt,
+            capturedVnd: 0n,
+          })
+          .returning();
+
+        if (!intent) {
+          throw new AppError(
+            500,
+            "INTERNAL_ERROR",
+            "Không thể khởi tạo giao dịch MOCK.",
+          );
+        }
+
+        for (const u of targetUnits) {
+          await tx.insert(paymentAllocations).values({
+            paymentIntentId: intent.id,
+            orderUnitId: u.id,
+            allocatedVnd: u.netVnd,
+            state: "CLAIMED",
+          });
+        }
+
+        await recordAudit(tx, {
+          actorUserId: actor.userId ?? null,
+          actorCustomerId: actor.customerId ?? null,
+          action: "PAYMENT_MOCK_INITIATED",
+          objectType: "payment_intent",
+          objectId: intent.id,
+          requestId,
+          safeChanges: {
+            orderId: order.id,
+            amountVnd: amountVnd.toString(),
+          },
+        });
+
+        const redirectUrl = `/mock-gateway/pay?intentId=${encodeURIComponent(intent.id)}&txnRef=${encodeURIComponent(intent.txnRef)}&orderId=${encodeURIComponent(order.id)}`;
+
+        return {
+          status: 201,
+          body: {
+            id: intent.id,
+            orderId: intent.orderId,
+            method: intent.method,
+            state: intent.state,
+            amountVnd: intent.amountVnd.toString(),
+            cashTenderedVnd: null,
+            changeVnd: null,
+            txnRef: intent.txnRef,
+            settledAt: null,
+            redirectUrl,
+          },
+        };
+      },
+    );
+  });
+
+  return { status: outcome.status, body: outcome.body };
+}
+
+export async function handleMockPaymentNotify(
+  db: ElixirDb,
+  rawInput: unknown,
+  requestId: string,
+): Promise<{ duplicate: boolean; state: string; orderId: string }> {
+  const parsed = MockPaymentNotifyRequestSchema.safeParse(rawInput);
+  if (!parsed.success) {
+    throw new AppError(
+      422,
+      "INVALID_INPUT",
+      "Thông báo thanh toán MOCK không hợp lệ.",
+    );
+  }
+  const input = parsed.data;
+
+  return await db.transaction(async (tx) => {
+    const [existingMsg] = await tx
+      .select()
+      .from(providerMessages)
+      .where(
+        and(
+          eq(providerMessages.provider, "MOCK"),
+          eq(providerMessages.providerRequestKey, input.providerRequestKey),
+        ),
+      )
+      .limit(1);
+
+    if (existingMsg) {
+      const [intent] = await tx
+        .select({ state: paymentIntents.state, orderId: paymentIntents.orderId })
+        .from(paymentIntents)
+        .where(eq(paymentIntents.id, input.intentId))
+        .limit(1);
+      return {
+        duplicate: true,
+        state: intent?.state ?? existingMsg.outcome,
+        orderId: intent?.orderId ?? "",
+      };
+    }
+
+    await tx.execute(
+      sql`SELECT id FROM payment_intents WHERE id = ${input.intentId} FOR UPDATE`,
+    );
+    const [intent] = await tx
+      .select()
+      .from(paymentIntents)
+      .where(eq(paymentIntents.id, input.intentId))
+      .limit(1);
+
+    if (!intent || intent.method !== "MOCK" || intent.txnRef !== input.txnRef) {
+      throw new AppError(404, "NOT_FOUND", "Không tìm thấy giao dịch MOCK.");
+    }
+
+    if (intent.state === "CAPTURED") {
+      await tx.insert(providerMessages).values({
+        provider: "MOCK",
+        providerRequestKey: input.providerRequestKey,
+        intentId: intent.id,
+        verified: true,
+        outcome: "DUPLICATE_CAPTURED",
+        safePayload: { txnRef: input.txnRef, outcome: input.outcome },
+      });
+      return { duplicate: true, state: "CAPTURED", orderId: intent.orderId };
+    }
+
+    const now = new Date();
+    if (input.outcome === "SUCCEEDED") {
+      await tx
+        .update(paymentIntents)
+        .set({
+          state: "CAPTURED",
+          capturedVnd: intent.amountVnd,
+          settledAt: now,
+          version: intent.version + 1,
+        })
+        .where(eq(paymentIntents.id, intent.id));
+
+      await tx
+        .update(paymentAllocations)
+        .set({ state: "CAPTURED" })
+        .where(eq(paymentAllocations.paymentIntentId, intent.id));
+
+      await tx.insert(providerMessages).values({
+        provider: "MOCK",
+        providerRequestKey: input.providerRequestKey,
+        intentId: intent.id,
+        verified: true,
+        outcome: "CAPTURED",
+        safePayload: {
+          txnRef: input.txnRef,
+          amountVnd: intent.amountVnd.toString(),
+        },
+      });
+
+      await recordAudit(tx, {
+        action: "PAYMENT_MOCK_CAPTURED",
+        objectType: "payment_intent",
+        objectId: intent.id,
+        requestId,
+        safeChanges: {
+          orderId: intent.orderId,
+          amountVnd: intent.amountVnd.toString(),
+        },
+      });
+
+      return { duplicate: false, state: "CAPTURED", orderId: intent.orderId };
+    }
+
+    await tx
+      .update(paymentIntents)
+      .set({ state: "FAILED", version: intent.version + 1 })
+      .where(eq(paymentIntents.id, intent.id));
+
+    await tx
+      .update(paymentAllocations)
+      .set({ state: "RELEASED" })
+      .where(eq(paymentAllocations.paymentIntentId, intent.id));
+
+    await tx.insert(providerMessages).values({
+      provider: "MOCK",
+      providerRequestKey: input.providerRequestKey,
+      intentId: intent.id,
+      verified: true,
+      outcome: "FAILED",
+      safePayload: { txnRef: input.txnRef },
+    });
+
+    return { duplicate: false, state: "FAILED", orderId: intent.orderId };
+  });
+}
+
+export async function getPaymentIntentDetail(
+  db: ElixirDb,
+  intentId: string,
+  actor: { customerId?: string; isStaffPrivileged: boolean },
+): Promise<PaymentIntentResponse> {
+  const [intent] = await db
+    .select()
+    .from(paymentIntents)
+    .where(eq(paymentIntents.id, intentId))
+    .limit(1);
+
+  if (!intent) {
+    throw new AppError(404, "NOT_FOUND", "Không tìm thấy giao dịch.");
+  }
+
+  if (!actor.isStaffPrivileged) {
+    const [order] = await db
+      .select({ customerId: orders.customerId })
+      .from(orders)
+      .where(eq(orders.id, intent.orderId))
+      .limit(1);
+    let hasAccess =
+      Boolean(actor.customerId) && order?.customerId === actor.customerId;
+    if (!hasAccess && actor.customerId) {
+      const [grant] = await db
+        .select()
+        .from(orderAccess)
+        .where(
+          and(
+            eq(orderAccess.orderId, intent.orderId),
+            eq(orderAccess.customerId, actor.customerId),
+          ),
+        )
+        .limit(1);
+      hasAccess = Boolean(grant);
+    }
+    if (!hasAccess) {
+      throw new AppError(404, "NOT_FOUND", "Không tìm thấy giao dịch.");
+    }
+  }
+
+  return {
+    id: intent.id,
+    orderId: intent.orderId,
+    method: intent.method,
+    state: intent.state,
+    amountVnd: intent.amountVnd.toString(),
+    cashTenderedVnd:
+      intent.cashTenderedVnd !== null
+        ? intent.cashTenderedVnd.toString()
+        : null,
+    changeVnd: intent.changeVnd !== null ? intent.changeVnd.toString() : null,
+    txnRef: intent.txnRef,
+    settledAt: intent.settledAt ? intent.settledAt.toISOString() : null,
+    redirectUrl: null,
+  };
 }
