@@ -1,5 +1,12 @@
 import { formatVnd } from "@elixir/domain";
-import { ClipboardList, Coffee, CreditCard, Wallet } from "lucide-react";
+import {
+  BarChart3,
+  Boxes,
+  ClipboardList,
+  Coffee,
+  CreditCard,
+  Wallet,
+} from "lucide-react";
 import { Link } from "react-router-dom";
 import { StaffShell } from "./StaffShell";
 
@@ -63,6 +70,34 @@ export function StaffHubPage() {
                   {activeShift
                     ? `Đang mở · Tồn dự kiến ${formatVnd(BigInt(activeShift.expectedCashVnd))}`
                     : "Chưa mở ca làm việc"}
+                </p>
+              </div>
+            </Link>
+
+            <Link
+              to="/staff/inventory"
+              className="hairline-card flex flex-col justify-between p-5 transition hover:border-[var(--ink)]"
+            >
+              <Boxes className="h-6 w-6 text-[var(--ink)]" />
+              <div className="mt-4">
+                <p className="font-mono text-xs text-[var(--slate-muted)]">S16–S17</p>
+                <h2 className="font-display text-lg font-bold">Kho FEFO</h2>
+                <p className="mt-1 text-xs text-[var(--slate-muted)]">
+                  Theo dõi lô, hạn dùng và tạo phiếu nhập kho.
+                </p>
+              </div>
+            </Link>
+
+            <Link
+              to="/staff/reports"
+              className="hairline-card flex flex-col justify-between p-5 transition hover:border-[var(--ink)]"
+            >
+              <BarChart3 className="h-6 w-6 text-[var(--ink)]" />
+              <div className="mt-4">
+                <p className="font-mono text-xs text-[var(--slate-muted)]">S36–S37</p>
+                <h2 className="font-display text-lg font-bold">Báo cáo</h2>
+                <p className="mt-1 text-xs text-[var(--slate-muted)]">
+                  Doanh thu thuần, tiền nhận trước, giá vốn (COGS) & lợi nhuận gộp.
                 </p>
               </div>
             </Link>

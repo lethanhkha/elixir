@@ -1,17 +1,44 @@
-import type { OrderDetailCustomer } from "@elixir/contracts";
+import type {
+  OrderDetailCustomer,
+  PaymentIntentResponse,
+} from "@elixir/contracts";
 import { formatVnd } from "@elixir/domain";
-import { useQuery } from "@tanstack/react-query";
-import { CheckCircle2, Clock, Store } from "lucide-react";
-import { Link, useParams } from "react-router-dom";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { CheckCircle2, Clock, CreditCard, Store } from "lucide-react";
+import { useState } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { guestFetch } from "../../lib/session";
 
 export function PaymentStatusPage() {
   const { id } = useParams<{ id: string }>();
+  const navigate = useNavigate();
+  const [payError, setPayError] = useState<string | null>(null);
 
   const orderQuery = useQuery({
     queryKey: ["customer-order", id],
     enabled: Boolean(id),
     queryFn: () => guestFetch<OrderDetailCustomer>(`/api/v1/orders/${id}`),
+  });
+
+  const mockPayMutation = useMutation({
+    mutationFn: (order: OrderDetailCustomer) =>
+      guestFetch<PaymentIntentResponse>("/api/v1/payment-intents", {
+        method: "POST",
+        idempotencyKey: crypto.randomUUID(),
+        body: JSON.stringify({
+          orderId: order.id,
+          method: "MOCK",
+          expectedVersion: order.version,
+        }),
+      }),
+    onSuccess: (payment) => {
+      if (payment.redirectUrl) {
+        navigate(payment.redirectUrl);
+      } else {
+        navigate(`/orders/${id}`);
+      }
+    },
+    onError: (e) => setPayError((e as Error).message),
   });
 
   if (orderQuery.isLoading) {
@@ -86,13 +113,35 @@ export function PaymentStatusPage() {
           </div>
 
           {!isPaid && (
-            <div className="mt-5 flex items-start gap-3 border border-[var(--hairline)] bg-[var(--cream)] p-4 text-sm">
-              <Store className="mt-0.5 h-5 w-5 shrink-0 text-[var(--ink)]" />
-              <div>
-                <p className="font-semibold">Hướng dẫn thanh toán tại quầy</p>
-                <p className="mt-1 text-xs leading-relaxed text-[var(--slate-muted)]">
-                  Đọc mã đơn <strong className="text-[var(--ink)]">{order.publicCode}</strong> cho thu ngân để thanh toán tiền mặt. Cổng thanh toán trực tuyến VNPAY / MOCK sẽ được kích hoạt ở Giai đoạn 3.
-                </p>
+            <div className="mt-5 space-y-4">
+              {payError && (
+                <div className="border border-[var(--coral)] bg-[var(--coral)]/10 p-3 text-xs text-[var(--coral)]">
+                  {payError}
+                </div>
+              )}
+
+              <button
+                type="button"
+                disabled={mockPayMutation.isPending}
+                onClick={() => mockPayMutation.mutate(order)}
+                className="flex w-full items-center justify-center gap-2 bg-[var(--lime)] px-5 py-3.5 text-xs font-bold uppercase tracking-wider text-[var(--ink)] transition hover:opacity-90 disabled:opacity-50"
+              >
+                <CreditCard className="h-4 w-4" />
+                <span>
+                  {mockPayMutation.isPending
+                    ? "Đang khởi tạo cổng thanh toán..."
+                    : "Thanh toán trực tuyến (MOCK Demo)"}
+                </span>
+              </button>
+
+              <div className="flex items-start gap-3 border border-[var(--hairline)] bg-[var(--cream)] p-4 text-sm">
+                <Store className="mt-0.5 h-5 w-5 shrink-0 text-[var(--ink)]" />
+                <div>
+                  <p className="font-semibold">Hoặc thanh toán tiền mặt tại quầy</p>
+                  <p className="mt-1 text-xs leading-relaxed text-[var(--slate-muted)]">
+                    Đọc mã đơn <strong className="text-[var(--ink)]">{order.publicCode}</strong> cho thu ngân để thanh toán tiền mặt trực tiếp.
+                  </p>
+                </div>
               </div>
             </div>
           )}

@@ -6,6 +6,7 @@ import { HomePage } from "../features/home/HomePage";
 import { MenuPage } from "../features/menu/MenuPage";
 import { OrderTrackingPage } from "../features/orders/OrderTrackingPage";
 import { PaymentStatusPage } from "../features/orders/PaymentStatusPage";
+import { MockGatewayPage } from "../features/orders/MockGatewayPage";
 
 // Code-split internal staff bundle away from customer routes per 02-system-architecture.md
 const StaffLoginPage = lazy(() =>
@@ -48,6 +49,16 @@ const ShiftClosePage = lazy(() =>
     default: m.ShiftClosePage,
   })),
 );
+const InventoryPage = lazy(() =>
+  import("../features/staff/inventory/InventoryPage").then((m) => ({
+    default: m.InventoryPage,
+  })),
+);
+const ReportsPage = lazy(() =>
+  import("../features/staff/reports/ReportsPage").then((m) => ({
+    default: m.ReportsPage,
+  })),
+);
 
 function StaffLoadingFallback() {
   return (
@@ -67,6 +78,7 @@ export function AppRouter() {
         <Route path="/checkout" element={<CheckoutPage />} />
         <Route path="/orders/:id/payment" element={<PaymentStatusPage />} />
         <Route path="/orders/:id" element={<OrderTrackingPage />} />
+        <Route path="/mock-gateway/pay" element={<MockGatewayPage />} />
 
         <Route
           path="/staff/login"
@@ -129,6 +141,22 @@ export function AppRouter() {
           element={
             <Suspense fallback={<StaffLoadingFallback />}>
               <ShiftClosePage />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/staff/inventory"
+          element={
+            <Suspense fallback={<StaffLoadingFallback />}>
+              <InventoryPage />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/staff/reports"
+          element={
+            <Suspense fallback={<StaffLoadingFallback />}>
+              <ReportsPage />
             </Suspense>
           }
         />

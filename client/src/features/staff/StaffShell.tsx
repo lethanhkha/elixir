@@ -65,6 +65,8 @@ export function StaffShell({ title, children }: StaffShellProps) {
     { to: "/staff/orders", label: "Đơn hàng", end: false },
     { to: "/staff/kds", label: "KDS Pha chế", end: false },
     { to: "/staff/shifts", label: "Ca làm việc", end: false },
+    { to: "/staff/inventory", label: "Kho FEFO", end: false },
+    { to: "/staff/reports", label: "Báo cáo", end: false },
   ];
 
   return (
