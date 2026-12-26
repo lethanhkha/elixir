@@ -1,0 +1,29 @@
+# Caddy reverse proxy snippet for Elixir API (adjust domain before enabling)
+elixir-api.example.id.vn {
+	encode gzip zstd
+
+	header {
+		Referrer-Policy "no-referrer"
+		X-Content-Type-Options "nosniff"
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+	}
+
+	log {
+		output file /var/log/caddy/elixir-api.log {
+			roll_size 5mb
+			roll_keep 3
+		}
+		format filter {
+			wrap json
+			fields {
+				request>uri query {
+					delete vnp_SecureHash
+					delete vnp_TxnRef
+					delete token
+				}
+			}
+		}
+	}
+
+	reverse_proxy elixir-api:8787
+}

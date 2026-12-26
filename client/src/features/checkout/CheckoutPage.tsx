@@ -13,7 +13,15 @@ import { useCartStore } from "../menu/cartStore";
 export function CheckoutPage() {
   const navigate = useNavigate();
   const { items, clearCart } = useCartStore();
-  const [channel, setChannel] = useState<"PICKUP" | "COUNTER">("PICKUP");
+  const [channel, setChannel] = useState<"PICKUP" | "COUNTER" | "DINE_IN">(
+    () =>
+      window.sessionStorage.getItem("elixir_table_code") ? "DINE_IN" : "PICKUP",
+  );
+  const [tableCode] = useState(
+    () => window.sessionStorage.getItem("elixir_table_code") ?? "",
+  );
+  const [promoInput, setPromoInput] = useState("");
+  const [appliedPromo, setAppliedPromo] = useState<string | undefined>(undefined);
   const [contactName, setContactName] = useState("");
   const [pickupMinutes, setPickupMinutes] = useState(20);
   const [note, setNote] = useState("");
@@ -38,14 +46,16 @@ export function CheckoutPage() {
   );
 
   const quoteQuery = useQuery({
-    queryKey: ["quote", channel, pickupMinutes, quoteItems],
+    queryKey: ["quote", channel, pickupMinutes, quoteItems, appliedPromo, tableCode],
     enabled: items.length > 0,
     queryFn: () =>
       guestFetch<QuoteResponse>("/api/v1/quotes", {
         method: "POST",
         body: JSON.stringify({
           channel,
+          tableCode: channel === "DINE_IN" && tableCode ? tableCode : undefined,
           pickupAt: pickupAtIso,
+          promoCode: appliedPromo,
           items: quoteItems,
         }),
       }),
@@ -58,7 +68,9 @@ export function CheckoutPage() {
         idempotencyKey,
         body: JSON.stringify({
           channel,
+          tableCode: channel === "DINE_IN" && tableCode ? tableCode : undefined,
           pickupAt: pickupAtIso,
+          promoCode: quote.promoCode ?? undefined,
           contactName: contactName.trim() || undefined,
           note: note.trim() || undefined,
           items: quoteItems,
@@ -208,6 +220,34 @@ export function CheckoutPage() {
               className="w-full border border-[var(--hairline-strong)] bg-[var(--cream)] px-3 py-2 text-sm outline-none focus:border-[var(--ink)]"
             />
           </div>
+
+          <div className="flex flex-wrap items-end gap-2">
+            <div className="flex-1">
+              <label
+                htmlFor="promo-code"
+                className="mb-1 block text-xs font-semibold uppercase tracking-wider text-[var(--slate-muted)]"
+              >
+                Mã khuyến mãi (vd: ELIXIR10K)
+              </label>
+              <input
+                id="promo-code"
+                type="text"
+                value={promoInput}
+                onChange={(e) => setPromoInput(e.target.value)}
+                placeholder="Nhập mã giảm giá"
+                className="w-full border border-[var(--hairline-strong)] bg-[var(--cream)] px-3 py-2 font-mono text-sm uppercase"
+              />
+            </div>
+            <button
+              type="button"
+              onClick={() =>
+                setAppliedPromo(promoInput.trim() ? promoInput.trim().toUpperCase() : undefined)
+              }
+              className="border border-[var(--ink)] bg-[var(--cream)] px-4 py-2 text-xs font-bold uppercase tracking-wider hover:bg-[var(--ink)] hover:text-[var(--cream)]"
+            >
+              Áp dụng
+            </button>
+          </div>
         </section>
 
         <section className="space-y-3 border border-[var(--hairline)] bg-[var(--cream-raised)] p-5">
@@ -249,6 +289,15 @@ export function CheckoutPage() {
                   </span>
                 </div>
               ))}
+
+              {quoteQuery.data.discountTotalVnd !== "0" && (
+                <div className="flex items-center justify-between text-sm text-emerald-800">
+                  <span>Giảm giá ({quoteQuery.data.promoCode})</span>
+                  <span className="font-mono font-bold tabular-nums">
+                    -{formatVnd(BigInt(quoteQuery.data.discountTotalVnd))}
+                  </span>
+                </div>
+              )}
 
               <div className="flex items-center justify-between pt-2 text-base font-bold">
                 <span>Tổng thanh toán</span>

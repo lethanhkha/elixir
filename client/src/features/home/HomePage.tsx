@@ -3,10 +3,16 @@ import { formatVnd } from "@elixir/domain";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, ArrowRight, Pause, Play } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { useCallback, useEffect, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { ElixirHeader } from "../../components/ElixirHeader";
 import { apiFetch } from "../../lib/api";
+
+const FlavorBurst3DCanvas = lazy(() =>
+  import("./FlavorBurst3DCanvas").then((m) => ({
+    default: m.FlavorBurst3DCanvas,
+  })),
+);
 
 interface HeroSlide {
   id: string;
@@ -77,18 +83,36 @@ function HeroArtwork({
         animate={{ opacity: 1, scale: 1, y: 0 }}
         exit={reducedMotion ? undefined : { opacity: 0, scale: 0.96, y: -8 }}
         transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
-        className="relative flex flex-col items-center gap-4 text-center"
+        className="relative flex w-full flex-col items-center gap-2 text-center"
       >
-        <div
-          className="flex h-36 w-36 items-center justify-center rounded-full border border-[var(--ink)]/20 shadow-none sm:h-44 sm:w-44"
-          style={{
-            background: `radial-gradient(circle at 32% 28%, #FFFDF8 0%, ${slide.flavorColor} 58%, #232720 140%)`,
-          }}
-        >
-          <span className="border border-[var(--cream)]/60 bg-[var(--ink)]/85 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--cream)]">
-            MINH HỌA · 3D READY
-          </span>
-        </div>
+        {!reducedMotion ? (
+          <Suspense
+            fallback={
+              <div
+                className="flex h-36 w-36 items-center justify-center rounded-full border border-[var(--ink)]/20 sm:h-44 sm:w-44"
+                style={{
+                  background: `radial-gradient(circle at 32% 28%, #FFFDF8 0%, ${slide.flavorColor} 58%, #232720 140%)`,
+                }}
+              />
+            }
+          >
+            <FlavorBurst3DCanvas
+              flavorColor={slide.flavorColor}
+              flavorName={slide.flavorName}
+            />
+          </Suspense>
+        ) : (
+          <div
+            className="flex h-36 w-36 items-center justify-center rounded-full border border-[var(--ink)]/20 shadow-none sm:h-44 sm:w-44"
+            style={{
+              background: `radial-gradient(circle at 32% 28%, #FFFDF8 0%, ${slide.flavorColor} 58%, #232720 140%)`,
+            }}
+          >
+            <span className="border border-[var(--cream)]/60 bg-[var(--ink)]/85 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--cream)]">
+              FLAVOR BURST
+            </span>
+          </div>
+        )}
         <p className="text-xs font-medium text-[var(--slate-muted)]">
           {slide.notes}
         </p>

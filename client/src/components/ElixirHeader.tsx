@@ -51,6 +51,18 @@ export function ElixirHeader() {
             Menu
           </NavLink>
           <NavLink
+            to="/member"
+            className={({ isActive }) =>
+              `transition-colors ${
+                isActive
+                  ? "text-[var(--ink)] underline decoration-[var(--coral)] decoration-2 underline-offset-4"
+                  : "text-[var(--slate-muted)] hover:text-[var(--ink)]"
+              }`
+            }
+          >
+            Thành viên
+          </NavLink>
+          <NavLink
             to="/staff/login"
             className={({ isActive }) =>
               `border border-[var(--hairline)] px-2.5 py-1 text-xs uppercase tracking-wider transition-colors ${

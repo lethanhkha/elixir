@@ -1,0 +1,22 @@
+services:
+  elixir-api:
+    image: elixir-api:latest
+    container_name: elixir_api
+    restart: unless-stopped
+    env_file:
+      - ../.env.production
+    mem_limit: 256m
+    cpus: 0.5
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "3"
+    volumes:
+      - /opt/apps/elixir-data/uploads:/app/uploads
+    networks:
+      - web_net
+
+networks:
+  web_net:
+    external: true

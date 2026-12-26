@@ -7,6 +7,8 @@ import { MenuPage } from "../features/menu/MenuPage";
 import { OrderTrackingPage } from "../features/orders/OrderTrackingPage";
 import { PaymentStatusPage } from "../features/orders/PaymentStatusPage";
 import { MockGatewayPage } from "../features/orders/MockGatewayPage";
+import { MemberPortalPage } from "../features/member/MemberPortalPage";
+import { TableQrLandingPage } from "../features/tables/TableQrLandingPage";
 
 // Code-split internal staff bundle away from customer routes per 02-system-architecture.md
 const StaffLoginPage = lazy(() =>
@@ -64,6 +66,16 @@ const UnitTracePage = lazy(() =>
     default: m.UnitTracePage,
   })),
 );
+const TablesPage = lazy(() =>
+  import("../features/staff/tables/TablesPage").then((m) => ({
+    default: m.TablesPage,
+  })),
+);
+const PromotionsPage = lazy(() =>
+  import("../features/staff/promotions/PromotionsPage").then((m) => ({
+    default: m.PromotionsPage,
+  })),
+);
 
 function StaffLoadingFallback() {
   return (
@@ -84,6 +96,8 @@ export function AppRouter() {
         <Route path="/orders/:id/payment" element={<PaymentStatusPage />} />
         <Route path="/orders/:id" element={<OrderTrackingPage />} />
         <Route path="/mock-gateway/pay" element={<MockGatewayPage />} />
+        <Route path="/member" element={<MemberPortalPage />} />
+        <Route path="/table/:qrPublicId" element={<TableQrLandingPage />} />
 
         <Route
           path="/staff/login"
@@ -170,6 +184,22 @@ export function AppRouter() {
           element={
             <Suspense fallback={<StaffLoadingFallback />}>
               <UnitTracePage />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/staff/tables"
+          element={
+            <Suspense fallback={<StaffLoadingFallback />}>
+              <TablesPage />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/staff/promotions"
+          element={
+            <Suspense fallback={<StaffLoadingFallback />}>
+              <PromotionsPage />
             </Suspense>
           }
         />

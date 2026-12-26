@@ -5,6 +5,8 @@ import {
   ClipboardList,
   Coffee,
   CreditCard,
+  LayoutGrid,
+  Tag,
   Wallet,
 } from "lucide-react";
 import { Link } from "react-router-dom";
@@ -98,6 +100,34 @@ export function StaffHubPage() {
                 <h2 className="font-display text-lg font-bold">Báo cáo</h2>
                 <p className="mt-1 text-xs text-[var(--slate-muted)]">
                   Doanh thu thuần, tiền nhận trước, giá vốn (COGS) & lợi nhuận gộp.
+                </p>
+              </div>
+            </Link>
+
+            <Link
+              to="/staff/tables"
+              className="hairline-card flex flex-col justify-between p-5 transition hover:border-[var(--ink)]"
+            >
+              <LayoutGrid className="h-6 w-6 text-[var(--ink)]" />
+              <div className="mt-4">
+                <p className="font-mono text-xs text-[var(--slate-muted)]">S12</p>
+                <h2 className="font-display text-lg font-bold">Bàn & QR</h2>
+                <p className="mt-1 text-xs text-[var(--slate-muted)]">
+                  Mở phiên, chuyển bàn và đóng phiên 8 bàn ăn.
+                </p>
+              </div>
+            </Link>
+
+            <Link
+              to="/staff/promotions"
+              className="hairline-card flex flex-col justify-between p-5 transition hover:border-[var(--ink)]"
+            >
+              <Tag className="h-6 w-6 text-[var(--ink)]" />
+              <div className="mt-4">
+                <p className="font-mono text-xs text-[var(--slate-muted)]">S30</p>
+                <h2 className="font-display text-lg font-bold">Khuyến mãi</h2>
+                <p className="mt-1 text-xs text-[var(--slate-muted)]">
+                  Quản lý mã giảm giá & lượt sử dụng.
                 </p>
               </div>
             </Link>
