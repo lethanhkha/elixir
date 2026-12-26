@@ -4,7 +4,13 @@ import { cors } from "hono/cors";
 import type pg from "pg";
 import { createApprovalRoutes } from "./modules/approvals/routes.js";
 import { createCatalogRoutes } from "./modules/catalog/routes.js";
+import { createMeRoutes, createMemberAuthRoutes } from "./modules/members/routes.js";
+import { createPromotionRoutes } from "./modules/promotions/routes.js";
 import { createRefundRoutes } from "./modules/refunds/routes.js";
+import {
+  createTableRoutes,
+  createTableSessionRoutes,
+} from "./modules/tables/routes.js";
 import type { AppVariables } from "./modules/identity/middleware.js";
 import { createIdentityRoutes } from "./modules/identity/routes.js";
 import { createInventoryRoutes } from "./modules/inventory/routes.js";
@@ -109,6 +115,14 @@ export function createApp(opts: CreateAppOptions) {
     c.header("Cache-Control", "no-store");
   });
   app.use("/api/v1/refunds/*", async (c, next) => {
+    await next();
+    c.header("Cache-Control", "no-store");
+  });
+  app.use("/api/v1/me/*", async (c, next) => {
+    await next();
+    c.header("Cache-Control", "no-store");
+  });
+  app.use("/api/v1/promotions/*", async (c, next) => {
     await next();
     c.header("Cache-Control", "no-store");
   });
@@ -230,6 +244,35 @@ export function createApp(opts: CreateAppOptions) {
   app.route(
     "/api/v1/refunds",
     createRefundRoutes({
+      db: opts.db,
+      sessionCookieName: opts.sessionCookieName,
+    }),
+  );
+  app.route(
+    "/api/v1/tables",
+    createTableRoutes({
+      db: opts.db,
+      sessionCookieName: opts.sessionCookieName,
+    }),
+  );
+  app.route(
+    "/api/v1/table-sessions",
+    createTableSessionRoutes({
+      db: opts.db,
+      sessionCookieName: opts.sessionCookieName,
+    }),
+  );
+  app.route(
+    "/api/v1/auth",
+    createMemberAuthRoutes({
+      db: opts.db,
+      isProduction: opts.isProduction,
+    }),
+  );
+  app.route("/api/v1/me", createMeRoutes({ db: opts.db }));
+  app.route(
+    "/api/v1/promotions",
+    createPromotionRoutes({
       db: opts.db,
       sessionCookieName: opts.sessionCookieName,
     }),

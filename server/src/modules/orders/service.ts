@@ -16,7 +16,9 @@ import {
   type StaffOrderListItem,
 } from "@elixir/contracts";
 import {
+  allocateDiscountAcrossUnits,
   calculateUnitPriceVnd,
+  computePromoDiscountVnd,
   parseStrictDecimal,
   signQuoteHash,
   splitOrderItemsToUnitSpecs,
@@ -24,6 +26,7 @@ import {
 } from "@elixir/domain";
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import {
+  benefitClaims,
   cashEntries,
   diningTables,
   optionValues,
@@ -36,6 +39,7 @@ import {
   preparationAttempts,
   products,
   productVariants,
+  promotions,
   providerMessages,
   recipeComponents,
   recipeOptionEffects,
@@ -79,6 +83,8 @@ interface ResolvedQuoteResult {
     unitGrossVnd: bigint;
   }>;
   tableId: string | null;
+  promo: typeof promotions.$inferSelect | null;
+  discountTotalVnd: bigint;
 }
 
 async function computeQuoteFromDb(
@@ -87,8 +93,10 @@ async function computeQuoteFromDb(
     channel: "DINE_IN" | "COUNTER" | "PICKUP";
     tableCode?: string;
     pickupAt?: string;
+    promoCode?: string;
     items: OrderItemInput[];
   },
+  options: { lockPromo?: boolean } = {},
 ): Promise<ResolvedQuoteResult> {
   let tableId: string | null = null;
   if (input.channel === "DINE_IN" && input.tableCode) {
@@ -210,12 +218,60 @@ async function computeQuoteFromDb(
     });
   }
 
+  let promo: typeof promotions.$inferSelect | null = null;
+  let discountTotal = 0n;
+  if (input.promoCode?.trim()) {
+    const code = input.promoCode.trim().toUpperCase();
+    const q = db
+      .select()
+      .from(promotions)
+      .where(eq(promotions.code, code))
+      .limit(1);
+    const [found] = options.lockPromo ? await q.for("update") : await q;
+    const now = new Date();
+    if (
+      !found ||
+      !found.active ||
+      found.startsAt > now ||
+      (found.endsAt !== null && found.endsAt <= now)
+    ) {
+      throw new AppError(
+        409,
+        "PROMO_NOT_ELIGIBLE",
+        "Mã khuyến mãi không tồn tại hoặc đã hết hạn.",
+      );
+    }
+    if (found.usageLimit !== null && found.usedCount >= found.usageLimit) {
+      throw new AppError(
+        409,
+        "PROMO_EXHAUSTED",
+        "Mã khuyến mãi đã hết lượt sử dụng.",
+      );
+    }
+    try {
+      discountTotal = computePromoDiscountVnd(grossTotal, {
+        type: found.type,
+        value: found.value,
+        minOrderVnd: found.minOrderVnd,
+      });
+    } catch {
+      throw new AppError(
+        409,
+        "PROMO_NOT_ELIGIBLE",
+        `Đơn hàng chưa đạt giá trị tối thiểu (${found.minOrderVnd.toString()}đ).`,
+      );
+    }
+    promo = found;
+  }
+
+  const netTotal = grossTotal - discountTotal;
+
   const hashPayload = {
     channel: input.channel,
     tableCode: input.tableCode ?? null,
     pickupAt: input.pickupAt ?? null,
     catalogVersion,
-    netTotalVnd: grossTotal.toString(),
+    netTotalVnd: netTotal.toString(),
     items: breakdowns.map((b) => ({
       variantId: b.variantId,
       quantity: b.quantity,
@@ -233,13 +289,16 @@ async function computeQuoteFromDb(
       quoteHash,
       expiresAt,
       catalogVersion,
+      promoCode: promo?.code ?? null,
       grossTotalVnd: grossTotal.toString(),
-      discountTotalVnd: "0",
-      netTotalVnd: grossTotal.toString(),
+      discountTotalVnd: discountTotal.toString(),
+      netTotalVnd: netTotal.toString(),
       items: breakdowns,
     },
     resolvedItems,
     tableId,
+    promo,
+    discountTotalVnd: discountTotal,
   };
 }
 
@@ -281,8 +340,13 @@ export async function createOrder(
         requestBody: input,
       },
       async () => {
-        const { response: currentQuote, resolvedItems, tableId } =
-          await computeQuoteFromDb(tx, input);
+        const {
+          response: currentQuote,
+          resolvedItems,
+          tableId,
+          promo,
+          discountTotalVnd,
+        } = await computeQuoteFromDb(tx, input, { lockPromo: true });
 
         const hashCheck = verifyQuoteHash(
           {
@@ -316,6 +380,15 @@ export async function createOrder(
         }
 
         const unitSpecs = splitOrderItemsToUnitSpecs(resolvedItems);
+        const discounts = allocateDiscountAcrossUnits(
+          unitSpecs.map((u) => u.grossVnd),
+          discountTotalVnd,
+        );
+        for (let i = 0; i < unitSpecs.length; i++) {
+          const disc = discounts[i] ?? 0n;
+          unitSpecs[i]!.discountVnd = disc;
+          unitSpecs[i]!.netVnd = unitSpecs[i]!.grossVnd - disc;
+        }
         const publicCode = generatePublicCode();
 
         const [order] = await tx
@@ -393,6 +466,19 @@ export async function createOrder(
             actorCustomerId: actor.customerId ?? null,
           });
           insertedUnits.push(unit);
+        }
+
+        if (promo && discountTotalVnd > 0n) {
+          await tx.insert(benefitClaims).values({
+            orderId: order.id,
+            promoId: promo.id,
+            discountVnd: discountTotalVnd,
+            state: "USED",
+          });
+          await tx
+            .update(promotions)
+            .set({ usedCount: promo.usedCount + 1 })
+            .where(eq(promotions.id, promo.id));
         }
 
         if (actor.customerId) {

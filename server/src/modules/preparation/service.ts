@@ -8,12 +8,15 @@ import {
 } from "@elixir/contracts";
 import {
   assertValidAttemptTransition,
+  calculateEarnedPoints,
   parseStrictDecimal,
 } from "@elixir/domain";
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import {
   costEntries,
   lots,
+  loyaltyAccounts,
+  loyaltyEntries,
   orderUnits,
   orders,
   preparationAttempts,
@@ -449,6 +452,58 @@ export async function deliverOrderUnit(
 
     if (!updatedAttempt) {
       throw new AppError(500, "INTERNAL_ERROR", "Không thể cập nhật giao ly.");
+    }
+
+    // Release C: Earn loyalty points once when all non-cancelled units of the order are delivered
+    if (!isPostDeliveryRemake) {
+      const [ord] = await tx
+        .select({ id: orders.id, customerId: orders.customerId, publicCode: orders.publicCode })
+        .from(orders)
+        .where(eq(orders.id, unit.orderId))
+        .limit(1);
+      if (ord?.customerId) {
+        const [acct] = await tx
+          .select()
+          .from(loyaltyAccounts)
+          .where(eq(loyaltyAccounts.customerId, ord.customerId))
+          .for("update");
+        if (acct) {
+          const allUnits = await tx
+            .select()
+            .from(orderUnits)
+            .where(eq(orderUnits.orderId, ord.id));
+          const activeUnits = allUnits.filter((u) => u.status !== "CANCELLED");
+          const allDelivered =
+            activeUnits.length > 0 &&
+            activeUnits.every((u) => u.status === "DELIVERED");
+          if (allDelivered) {
+            const netTotal = activeUnits.reduce((sum, u) => sum + u.netVnd, 0n);
+            const points = calculateEarnedPoints(netTotal);
+            if (points > 0) {
+              const inserted = await tx
+                .insert(loyaltyEntries)
+                .values({
+                  accountId: acct.id,
+                  orderId: ord.id,
+                  kind: "EARN",
+                  signedPoints: points,
+                  note: `Tích điểm đơn ${ord.publicCode}`,
+                })
+                .onConflictDoNothing()
+                .returning();
+              if (inserted.length > 0) {
+                await tx
+                  .update(loyaltyAccounts)
+                  .set({
+                    balancePoints: acct.balancePoints + points,
+                    version: acct.version + 1,
+                  })
+                  .where(eq(loyaltyAccounts.id, acct.id));
+              }
+            }
+          }
+        }
+      }
     }
 
     await recordAudit(tx, {
