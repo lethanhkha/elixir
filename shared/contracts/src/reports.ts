@@ -23,7 +23,12 @@ export const CostReportResponseSchema = z.object({
   cogsVnd: z.string(),
   wipVnd: z.string(),
   lossVnd: z.string(),
+  remakeLossVnd: z.string(),
+  wasteLossVnd: z.string(),
+  countLossVnd: z.string(),
+  cancelLossVnd: z.string(),
   grossProfitVnd: z.string(),
+  afterLossVnd: z.string(),
   snapshotAt: z.string().datetime(),
 });
 export type CostReportResponse = z.infer<typeof CostReportResponseSchema>;
