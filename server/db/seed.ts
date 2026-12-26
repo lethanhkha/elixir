@@ -670,6 +670,19 @@ async function seed() {
           }
         }
       }
+      // 9. Demo Promotion ELIXIR10K (Release C)
+      await tx
+        .insert(schema.promotions)
+        .values({
+          code: "ELIXIR10K",
+          name: "Giảm 10.000đ cho đơn từ 40.000đ",
+          type: "FIXED",
+          value: 10000n,
+          minOrderVnd: 40000n,
+          usageLimit: 100,
+          active: true,
+        })
+        .onConflictDoNothing();
     });
 
     const [catCount, prodCount, tableCount, userCount] = await Promise.all([
