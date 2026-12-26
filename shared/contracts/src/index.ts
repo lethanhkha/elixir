@@ -8,3 +8,4 @@ export * from "./shifts.js";
 export * from "./inventory.js";
 export * from "./reports.js";
 export * from "./operations.js";
+export * from "./release_c.js";

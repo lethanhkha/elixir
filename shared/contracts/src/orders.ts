@@ -46,6 +46,7 @@ export const QuoteRequestSchema = z
     channel: OrderChannelSchema,
     tableCode: z.string().trim().min(1).max(32).optional(),
     pickupAt: z.string().datetime().optional(),
+    promoCode: z.string().trim().min(1).max(32).optional(),
     items: z.array(OrderItemInputSchema).min(1).max(50),
   })
   .superRefine((val, ctx) => {
@@ -78,6 +79,7 @@ export const QuoteResponseSchema = z.object({
   quoteHash: z.string().min(32),
   expiresAt: z.string().datetime(),
   catalogVersion: z.number().int().nonnegative(),
+  promoCode: z.string().nullable().optional(),
   grossTotalVnd: z.string(),
   discountTotalVnd: z.string(),
   netTotalVnd: z.string(),
@@ -89,6 +91,7 @@ export const CreateOrderRequestSchema = z.object({
   channel: OrderChannelSchema,
   tableCode: z.string().trim().min(1).max(32).optional(),
   pickupAt: z.string().datetime().optional(),
+  promoCode: z.string().trim().min(1).max(32).optional(),
   contactName: z.string().trim().max(80).optional(),
   note: z.string().trim().max(200).optional(),
   items: z.array(OrderItemInputSchema).min(1).max(50),
