@@ -93,12 +93,23 @@ describe("Slice A3 — FEFO Inventory, MOCK Payment Dedupe, Ledgers (D-01) & Rep
       .where(eq(optionValues.code, "TOP-CRYSTAL"))
       .limit(1);
 
-    const [pureeLotBefore] = await db
+    const [pureeItem] = await db
       .select()
-      .from(lots)
-      .where(eq(lots.code, "LOT-PUREE-01"))
+      .from(inventoryItems)
+      .where(eq(inventoryItems.sku, "INV-PUREE-MANGO"))
       .limit(1);
-    expect(pureeLotBefore).toBeDefined();
+    const sumPuree = async () => {
+      const rows = await db
+        .select()
+        .from(lots)
+        .where(eq(lots.itemId, pureeItem!.id));
+      return {
+        reservedQty: rows.reduce((s, r) => s + Number(r.reservedQty), 0),
+        remainingQty: rows.reduce((s, r) => s + Number(r.remainingQty), 0),
+        remainingValue: rows.reduce((s, r) => s + Number(r.remainingValue), 0),
+      };
+    };
+    const pureeBefore = await sumPuree();
 
     // Baseline reports
     const baseSales = (await (
@@ -260,14 +271,9 @@ describe("Slice A3 — FEFO Inventory, MOCK Payment Dedupe, Ledgers (D-01) & Rep
         }>;
       };
     };
-    const [pureeAfterAccept] = await db
-      .select()
-      .from(lots)
-      .where(eq(lots.code, "LOT-PUREE-01"))
-      .limit(1);
+    const pureeAfterAccept = await sumPuree();
     expect(
-      Number(pureeAfterAccept!.reservedQty) -
-        Number(pureeLotBefore!.reservedQty),
+      pureeAfterAccept.reservedQty - pureeBefore.reservedQty,
     ).toBeCloseTo(100, 4);
 
     // 4. Start attempt -> consumes 100g puree (5000đ) + others = 10,100đ WIP
@@ -286,18 +292,12 @@ describe("Slice A3 — FEFO Inventory, MOCK Payment Dedupe, Ledgers (D-01) & Rep
     );
     expect(startRes.status).toBe(200);
 
-    const [pureeAfterStart] = await db
-      .select()
-      .from(lots)
-      .where(eq(lots.code, "LOT-PUREE-01"))
-      .limit(1);
+    const pureeAfterStart = await sumPuree();
     expect(
-      Number(pureeLotBefore!.remainingQty) -
-        Number(pureeAfterStart!.remainingQty),
+      pureeBefore.remainingQty - pureeAfterStart.remainingQty,
     ).toBeCloseTo(100, 4);
     expect(
-      Number(pureeLotBefore!.remainingValue) -
-        Number(pureeAfterStart!.remainingValue),
+      pureeBefore.remainingValue - pureeAfterStart.remainingValue,
     ).toBeCloseTo(5000, 4);
 
     const wipCost = (await (

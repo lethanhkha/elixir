@@ -118,6 +118,52 @@ function ReportsContent() {
         ))}
       </div>
 
+      <section
+        data-testid="loss-breakdown"
+        className="space-y-3 border border-[var(--hairline-strong)] bg-[var(--cream-raised)] p-5"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--slate-muted)]">
+            Cơ cấu tổn thất & Sau tổn thất đã ghi nhận
+          </h2>
+          <span
+            data-testid="kpi-after-loss"
+            className="font-mono text-sm font-bold text-[var(--ink)]"
+          >
+            Sau tổn thất: {fmtVndStr(cost.afterLossVnd)}{" "}
+            <span className="font-sans text-[11px] font-normal text-[var(--slate-muted)]">
+              (chưa phải lợi nhuận ròng)
+            </span>
+          </span>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-4 text-xs">
+          <div className="border border-[var(--hairline)] p-3">
+            <p className="text-[var(--slate-muted)]">Tổn thất làm lại</p>
+            <p className="mt-1 font-mono text-sm font-bold tabular-nums">
+              {fmtVndStr(cost.remakeLossVnd)}
+            </p>
+          </div>
+          <div className="border border-[var(--hairline)] p-3">
+            <p className="text-[var(--slate-muted)]">Tổn thất hủy kho</p>
+            <p className="mt-1 font-mono text-sm font-bold tabular-nums">
+              {fmtVndStr(cost.wasteLossVnd)}
+            </p>
+          </div>
+          <div className="border border-[var(--hairline)] p-3">
+            <p className="text-[var(--slate-muted)]">Thiếu kiểm kê</p>
+            <p className="mt-1 font-mono text-sm font-bold tabular-nums">
+              {fmtVndStr(cost.countLossVnd)}
+            </p>
+          </div>
+          <div className="border border-[var(--hairline)] p-3">
+            <p className="text-[var(--slate-muted)]">Hủy sau pha</p>
+            <p className="mt-1 font-mono text-sm font-bold tabular-nums">
+              {fmtVndStr(cost.cancelLossVnd)}
+            </p>
+          </div>
+        </div>
+      </section>
+
       <section className="space-y-3 border border-[var(--hairline-strong)] bg-[var(--cream-raised)] p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--slate-muted)]">

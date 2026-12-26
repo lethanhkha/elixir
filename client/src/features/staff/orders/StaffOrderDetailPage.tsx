@@ -1,6 +1,8 @@
 import type {
+  ApprovalResponse,
   OrderDetailStaff,
   PaymentIntentResponse,
+  RefundResponse,
 } from "@elixir/contracts";
 import { formatVnd } from "@elixir/domain";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -77,9 +79,91 @@ export function StaffOrderDetailPage() {
     onError: (err) => setActionError((err as Error).message),
   });
 
+  const cancelUnitMutation = useMutation({
+    mutationFn: async (unitId: string) => {
+      const appr = await staffFetch<ApprovalResponse>("/api/v1/approvals", {
+        method: "POST",
+        body: JSON.stringify({
+          action: "UNIT_CANCEL",
+          targetId: unitId,
+          reason: "Quản lý hủy ly",
+        }),
+      });
+      return staffFetch(`/api/v1/units/${unitId}/cancel`, {
+        method: "POST",
+        body: JSON.stringify({
+          approvalId: appr.id,
+          reason: "Quản lý hủy ly",
+        }),
+      });
+    },
+    onSuccess: () => {
+      setActionError(null);
+      void queryClient.invalidateQueries({ queryKey: ["staff-order-detail", id] });
+    },
+    onError: (err) => setActionError((err as Error).message),
+  });
+
+  const remakeUnitMutation = useMutation({
+    mutationFn: async (unitId: string) => {
+      const appr = await staffFetch<ApprovalResponse>("/api/v1/approvals", {
+        method: "POST",
+        body: JSON.stringify({
+          action: "UNIT_REMAKE",
+          targetId: unitId,
+          reason: "Làm lại miễn phí",
+        }),
+      });
+      return staffFetch(`/api/v1/units/${unitId}/remakes`, {
+        method: "POST",
+        body: JSON.stringify({
+          approvalId: appr.id,
+          reason: "Làm lại miễn phí",
+        }),
+      });
+    },
+    onSuccess: () => {
+      setActionError(null);
+      void queryClient.invalidateQueries({ queryKey: ["staff-order-detail", id] });
+      void queryClient.invalidateQueries({ queryKey: ["kds-queue"] });
+    },
+    onError: (err) => setActionError((err as Error).message),
+  });
+
+  const refundMutation = useMutation({
+    mutationFn: async (paymentIntentId: string) => {
+      const appr = await staffFetch<ApprovalResponse>("/api/v1/approvals", {
+        method: "POST",
+        body: JSON.stringify({
+          action: "REFUND",
+          targetId: paymentIntentId,
+          reason: "Hoàn tiền theo yêu cầu",
+        }),
+      });
+      return staffFetch<RefundResponse>("/api/v1/refunds", {
+        method: "POST",
+        idempotencyKey: crypto.randomUUID(),
+        body: JSON.stringify({
+          paymentIntentId,
+          approvalId: appr.id,
+          reason: "Hoàn tiền theo yêu cầu",
+        }),
+      });
+    },
+    onSuccess: () => {
+      setActionError(null);
+      void queryClient.invalidateQueries({ queryKey: ["staff-order-detail", id] });
+      void queryClient.invalidateQueries({ queryKey: ["active-shift"] });
+    },
+    onError: (err) => setActionError((err as Error).message),
+  });
+
   return (
     <StaffShell title="S05 · Chi tiết đơn hàng">
-      {() => {
+      {({ me }) => {
+        const isManager = me.user.roles.some(
+          (r) => r === "MANAGER" || r === "OWNER",
+        );
         if (orderQuery.isLoading || !orderQuery.data) {
           return (
             <p className="text-sm text-[var(--slate-muted)]">
@@ -132,7 +216,7 @@ export function StaffOrderDetailPage() {
                   {order.units.map((u) => (
                     <div
                       key={u.id}
-                      className="flex items-center justify-between py-2.5 text-sm"
+                      className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm"
                     >
                       <div>
                         <p className="font-semibold">
@@ -144,13 +228,45 @@ export function StaffOrderDetailPage() {
                           </p>
                         )}
                       </div>
-                      <div className="text-right">
-                        <p className="font-mono font-bold">
-                          {formatVnd(BigInt(u.netVnd))}
-                        </p>
-                        <p className="font-mono text-xs text-[var(--slate-muted)]">
-                          {u.status}
-                        </p>
+                      <div className="flex flex-wrap items-center gap-2 text-right">
+                        <div>
+                          <p className="font-mono font-bold">
+                            {formatVnd(BigInt(u.netVnd))}
+                          </p>
+                          <p className="font-mono text-xs text-[var(--slate-muted)]">
+                            {u.status}
+                          </p>
+                        </div>
+                        {isManager && (
+                          <div className="flex gap-1.5 text-[11px] font-bold">
+                            {u.status !== "DELIVERED" &&
+                              u.status !== "CANCELLED" && (
+                                <button
+                                  type="button"
+                                  onClick={() => cancelUnitMutation.mutate(u.id)}
+                                  className="border border-[var(--coral)] px-2 py-1 text-[var(--coral)]"
+                                >
+                                  Hủy ly
+                                </button>
+                              )}
+                            {u.status !== "PENDING" &&
+                              u.status !== "CANCELLED" && (
+                                <button
+                                  type="button"
+                                  onClick={() => remakeUnitMutation.mutate(u.id)}
+                                  className="border border-amber-600 px-2 py-1 text-amber-800"
+                                >
+                                  Làm lại
+                                </button>
+                              )}
+                            <Link
+                              to={`/staff/trace/${u.id}`}
+                              className="border border-[var(--ink)] px-2 py-1 text-[var(--ink)]"
+                            >
+                              Truy vết S40
+                            </Link>
+                          </div>
+                        )}
                       </div>
                     </div>
                   ))}
@@ -233,6 +349,25 @@ export function StaffOrderDetailPage() {
                         {payCashMutation.isPending
                           ? "Đang thu tiền..."
                           : "Thu tiền mặt"}
+                      </button>
+                    </div>
+                  )}
+
+                {isManager &&
+                  order.payments.some((p) => p.state === "CAPTURED") && (
+                    <div className="border-t border-[var(--hairline)] pt-3">
+                      <button
+                        type="button"
+                        disabled={refundMutation.isPending}
+                        onClick={() => {
+                          const p = order.payments.find(
+                            (x) => x.state === "CAPTURED",
+                          );
+                          if (p) refundMutation.mutate(p.id);
+                        }}
+                        className="w-full border border-[var(--coral)] px-4 py-2 text-xs font-bold uppercase text-[var(--coral)]"
+                      >
+                        Hoàn tiền đơn
                       </button>
                     </div>
                   )}

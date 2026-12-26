@@ -59,6 +59,11 @@ const ReportsPage = lazy(() =>
     default: m.ReportsPage,
   })),
 );
+const UnitTracePage = lazy(() =>
+  import("../features/staff/reports/UnitTracePage").then((m) => ({
+    default: m.UnitTracePage,
+  })),
+);
 
 function StaffLoadingFallback() {
   return (
@@ -157,6 +162,14 @@ export function AppRouter() {
           element={
             <Suspense fallback={<StaffLoadingFallback />}>
               <ReportsPage />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/staff/trace/:unitId"
+          element={
+            <Suspense fallback={<StaffLoadingFallback />}>
+              <UnitTracePage />
             </Suspense>
           }
         />
