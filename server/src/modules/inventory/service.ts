@@ -434,6 +434,7 @@ export async function consumeReservationsForAttempt(
   attemptId: string,
   actorUserId: string,
   requestId: string,
+  options: { isPostDeliveryRemake?: boolean } = {},
 ): Promise<{ totalCost: string }> {
   const activeRes = await tx
     .select()
@@ -571,16 +572,29 @@ export async function consumeReservationsForAttempt(
 
   const totalCost = totalCostDec.toFixed(6);
   if (totalCostDec.gt(0)) {
-    await tx.insert(costEntries).values({
-      attemptId,
-      stockMovementId: lastMovementId,
-      eventKind: "WIP_INCURRED",
-      classification: "WIP",
-      signedValue: totalCost,
-      groupId: crypto.randomUUID(),
-      reason: "Chi phí nguyên liệu bắt đầu pha chế",
-      occurredAt: now,
-    });
+    if (options.isPostDeliveryRemake) {
+      await tx.insert(costEntries).values({
+        attemptId,
+        stockMovementId: lastMovementId,
+        eventKind: "REMAKE_LOSS",
+        classification: "LOSS",
+        signedValue: totalCost,
+        groupId: crypto.randomUUID(),
+        reason: "Tổn thất nguyên liệu làm lại sau khi đã giao ly",
+        occurredAt: now,
+      });
+    } else {
+      await tx.insert(costEntries).values({
+        attemptId,
+        stockMovementId: lastMovementId,
+        eventKind: "WIP_INCURRED",
+        classification: "WIP",
+        signedValue: totalCost,
+        groupId: crypto.randomUUID(),
+        reason: "Chi phí nguyên liệu bắt đầu pha chế",
+        occurredAt: now,
+      });
+    }
   }
 
   await recordAudit(tx, {

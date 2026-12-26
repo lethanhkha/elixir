@@ -2,7 +2,9 @@ import crypto from "node:crypto";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import type pg from "pg";
+import { createApprovalRoutes } from "./modules/approvals/routes.js";
 import { createCatalogRoutes } from "./modules/catalog/routes.js";
+import { createRefundRoutes } from "./modules/refunds/routes.js";
 import type { AppVariables } from "./modules/identity/middleware.js";
 import { createIdentityRoutes } from "./modules/identity/routes.js";
 import { createInventoryRoutes } from "./modules/inventory/routes.js";
@@ -99,6 +101,14 @@ export function createApp(opts: CreateAppOptions) {
     c.header("Cache-Control", "no-store");
   });
   app.use("/api/v1/reports/*", async (c, next) => {
+    await next();
+    c.header("Cache-Control", "no-store");
+  });
+  app.use("/api/v1/approvals/*", async (c, next) => {
+    await next();
+    c.header("Cache-Control", "no-store");
+  });
+  app.use("/api/v1/refunds/*", async (c, next) => {
     await next();
     c.header("Cache-Control", "no-store");
   });
@@ -209,6 +219,20 @@ export function createApp(opts: CreateAppOptions) {
   app.route(
     "/api/v1/integrations/mock-payment",
     createMockPaymentWebhookRoutes({ db: opts.db }),
+  );
+  app.route(
+    "/api/v1/approvals",
+    createApprovalRoutes({
+      db: opts.db,
+      sessionCookieName: opts.sessionCookieName,
+    }),
+  );
+  app.route(
+    "/api/v1/refunds",
+    createRefundRoutes({
+      db: opts.db,
+      sessionCookieName: opts.sessionCookieName,
+    }),
   );
 
   app.onError((err, c) => {

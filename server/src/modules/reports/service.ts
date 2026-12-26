@@ -2,15 +2,26 @@ import type {
   CostReportResponse,
   InventoryReportResponse,
   SalesReportResponse,
+  UnitTraceResponse,
 } from "@elixir/contracts";
 import { parseStrictDecimal } from "@elixir/domain";
-import { and, gte, lt, sql } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, lt, sql } from "drizzle-orm";
 import {
   costEntries,
+  inventoryItems,
+  lots,
+  orderUnits,
+  orders,
   paymentIntents,
+  preparationAttempts,
+  productionBatches,
+  productionInputs,
   revenueEntries,
+  stockDocuments,
+  stockMovements,
 } from "../../../db/schema/index.js";
 import type { ElixirDb } from "../../platform/db.js";
+import { AppError } from "../../platform/errors.js";
 import { listInventoryItems } from "../inventory/service.js";
 
 function parseRange(fromRaw?: string, toRaw?: string): { from: Date; to: Date } {
@@ -131,16 +142,27 @@ export async function getCostReport(
     let cogs = parseStrictDecimal("0");
     let wip = parseStrictDecimal("0");
     let loss = parseStrictDecimal("0");
+    let remakeLoss = parseStrictDecimal("0");
+    let wasteLoss = parseStrictDecimal("0");
+    let countLoss = parseStrictDecimal("0");
+    let cancelLoss = parseStrictDecimal("0");
 
     for (const c of costRows) {
       const val = parseStrictDecimal(c.signedValue);
       if (c.classification === "COGS") cogs = cogs.plus(val);
       if (c.classification === "WIP") wip = wip.plus(val);
-      if (c.classification === "LOSS") loss = loss.plus(val);
+      if (c.classification === "LOSS") {
+        loss = loss.plus(val);
+        if (c.eventKind === "REMAKE_LOSS") remakeLoss = remakeLoss.plus(val);
+        if (c.eventKind === "WASTE_LOSS") wasteLoss = wasteLoss.plus(val);
+        if (c.eventKind === "COUNT_LOSS") countLoss = countLoss.plus(val);
+        if (c.eventKind === "CANCEL_TO_LOSS") cancelLoss = cancelLoss.plus(val);
+      }
     }
 
     const netRevDec = parseStrictDecimal(netRevenue.toString());
     const grossProfit = netRevDec.minus(cogs);
+    const afterLoss = grossProfit.minus(loss);
 
     return {
       from: from.toISOString(),
@@ -149,10 +171,146 @@ export async function getCostReport(
       cogsVnd: cogs.toFixed(6),
       wipVnd: wip.toFixed(6),
       lossVnd: loss.toFixed(6),
+      remakeLossVnd: remakeLoss.toFixed(6),
+      wasteLossVnd: wasteLoss.toFixed(6),
+      countLossVnd: countLoss.toFixed(6),
+      cancelLossVnd: cancelLoss.toFixed(6),
       grossProfitVnd: grossProfit.toFixed(6),
+      afterLossVnd: afterLoss.toFixed(6),
       snapshotAt: new Date().toISOString(),
     };
   });
+}
+
+export async function getUnitTrace(
+  db: ElixirDb,
+  unitId: string,
+): Promise<UnitTraceResponse> {
+  const [unitRow] = await db
+    .select({
+      unit: orderUnits,
+      orderId: orders.id,
+      publicCode: orders.publicCode,
+    })
+    .from(orderUnits)
+    .innerJoin(orders, eq(orderUnits.orderId, orders.id))
+    .where(eq(orderUnits.id, unitId))
+    .limit(1);
+
+  if (!unitRow) {
+    throw new AppError(404, "NOT_FOUND", "Không tìm thấy ly cần truy vết.");
+  }
+
+  const attempts = await db
+    .select()
+    .from(preparationAttempts)
+    .where(eq(preparationAttempts.orderUnitId, unitId))
+    .orderBy(asc(preparationAttempts.attemptNo));
+
+  const attemptIds = attempts.map((a) => a.id);
+  const movRows =
+    attemptIds.length > 0
+      ? await db
+          .select({
+            mov: stockMovements,
+            docCode: stockDocuments.code,
+            lotCode: lots.code,
+            itemSku: inventoryItems.sku,
+            itemName: inventoryItems.name,
+          })
+          .from(stockMovements)
+          .innerJoin(
+            stockDocuments,
+            eq(stockMovements.documentId, stockDocuments.id),
+          )
+          .innerJoin(lots, eq(stockMovements.lotId, lots.id))
+          .innerJoin(inventoryItems, eq(lots.itemId, inventoryItems.id))
+          .where(inArray(stockMovements.preparationAttemptId, attemptIds))
+          .orderBy(asc(stockMovements.occurredAt))
+      : [];
+
+  const lotIds = Array.from(new Set(movRows.map((m) => m.mov.lotId)));
+  const prodBatches =
+    lotIds.length > 0
+      ? await db
+          .select()
+          .from(productionBatches)
+          .where(inArray(productionBatches.outputLotId, lotIds))
+      : [];
+  const prodByOutLot = new Map(
+    prodBatches
+      .filter((b) => b.outputLotId !== null)
+      .map((b) => [b.outputLotId!, b]),
+  );
+
+  const batchIds = prodBatches.map((b) => b.id);
+  const prodInRows =
+    batchIds.length > 0
+      ? await db
+          .select({
+            inp: productionInputs,
+            inputLotCode: lots.code,
+            inputItemName: inventoryItems.name,
+          })
+          .from(productionInputs)
+          .innerJoin(lots, eq(productionInputs.inputLotId, lots.id))
+          .innerJoin(inventoryItems, eq(lots.itemId, inventoryItems.id))
+          .where(inArray(productionInputs.productionBatchId, batchIds))
+      : [];
+
+  const cfg = unitRow.unit.configurationSnapshot as {
+    productName: string;
+    variantName: string;
+  };
+
+  return {
+    orderUnitId: unitRow.unit.id,
+    orderId: unitRow.orderId,
+    publicCode: unitRow.publicCode,
+    ordinal: unitRow.unit.ordinal,
+    productName: cfg.productName,
+    variantName: cfg.variantName,
+    status: unitRow.unit.status,
+    deliveredAt: unitRow.unit.deliveredAt
+      ? unitRow.unit.deliveredAt.toISOString()
+      : null,
+    attempts: attempts.map((a) => ({
+      attemptId: a.id,
+      attemptNo: a.attemptNo,
+      kind: a.kind,
+      state: a.state,
+      movements: movRows
+        .filter((m) => m.mov.preparationAttemptId === a.id)
+        .map((m) => {
+          const prod = prodByOutLot.get(m.mov.lotId) ?? null;
+          return {
+            movementId: m.mov.id,
+            documentCode: m.docCode,
+            lotId: m.mov.lotId,
+            lotCode: m.lotCode,
+            itemSku: m.itemSku,
+            itemName: m.itemName,
+            qtyDelta: m.mov.qtyDelta,
+            valueDelta: m.mov.valueDelta,
+            occurredAt: m.mov.occurredAt.toISOString(),
+            productionBatch: prod
+              ? {
+                  code: prod.code,
+                  state: prod.state,
+                  inputs: prodInRows
+                    .filter((i) => i.inp.productionBatchId === prod.id)
+                    .map((i) => ({
+                      inputLotCode: i.inputLotCode,
+                      inputItemName: i.inputItemName,
+                      qty: i.inp.qty,
+                      value: i.inp.value,
+                    })),
+                }
+              : null,
+          };
+        }),
+    })),
+  };
 }
 
 export async function getInventoryReport(

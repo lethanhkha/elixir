@@ -7,9 +7,11 @@ import {
   requireStaffSession,
 } from "../identity/middleware.js";
 import {
+  cancelOrderUnit,
   deliverOrderUnit,
   getPreparationQueue,
   markAttemptReady,
+  remakeOrderUnit,
   startAttempt,
 } from "./service.js";
 
@@ -100,6 +102,42 @@ export function createUnitRoutes(opts: {
         c.get("requestId"),
       );
       return c.json({ data });
+    },
+  );
+
+  router.post(
+    "/:id/cancel",
+    requireCsrf(),
+    requireRoles(["MANAGER", "OWNER"]),
+    async (c) => {
+      const body = await c.req.json().catch(() => null);
+      const staff = c.get("staffSession")!;
+      const data = await cancelOrderUnit(
+        opts.db,
+        c.req.param("id"),
+        staff.user.id,
+        body,
+        c.get("requestId"),
+      );
+      return c.json({ data });
+    },
+  );
+
+  router.post(
+    "/:id/remakes",
+    requireCsrf(),
+    requireRoles(["MANAGER", "OWNER"]),
+    async (c) => {
+      const body = await c.req.json().catch(() => null);
+      const staff = c.get("staffSession")!;
+      const data = await remakeOrderUnit(
+        opts.db,
+        c.req.param("id"),
+        staff.user.id,
+        body,
+        c.get("requestId"),
+      );
+      return c.json({ data }, 201);
     },
   );
 

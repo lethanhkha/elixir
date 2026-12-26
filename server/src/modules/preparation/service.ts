@@ -1,26 +1,35 @@
 import crypto from "node:crypto";
 import {
   AttemptTransitionRequestSchema,
+  CancelUnitRequestSchema,
   DeliverUnitRequestSchema,
   type PreparationQueueItem,
+  RemakeUnitRequestSchema,
 } from "@elixir/contracts";
 import {
   assertValidAttemptTransition,
   parseStrictDecimal,
 } from "@elixir/domain";
-import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import {
   costEntries,
+  lots,
   orderUnits,
   orders,
   preparationAttempts,
   revenueEntries,
+  stockReservations,
   unitEvents,
+  unitRecipeComponents,
 } from "../../../db/schema/index.js";
 import { recordAudit } from "../../platform/audit.js";
 import type { ElixirDb } from "../../platform/db.js";
 import { AppError } from "../../platform/errors.js";
-import { consumeReservationsForAttempt } from "../inventory/service.js";
+import { consumeApproval } from "../approvals/service.js";
+import {
+  consumeReservationsForAttempt,
+  reserveFefoForUnits,
+} from "../inventory/service.js";
 
 export async function getPreparationQueue(
   db: ElixirDb,
@@ -122,9 +131,20 @@ export async function startAttempt(
       );
     }
 
+    const [unit] = await tx
+      .select()
+      .from(orderUnits)
+      .where(eq(orderUnits.id, attempt.orderUnitId))
+      .limit(1);
+
+    const isPostDeliveryRemake =
+      attempt.kind === "REMAKE" && Boolean(unit?.deliveredAt);
+
     const now = new Date();
-    // Consume FEFO reservations and post +WIP cost entry in the same transaction (TX-02)
-    await consumeReservationsForAttempt(tx, attemptId, actorUserId, requestId);
+    // Consume FEFO reservations and post +WIP (or +REMAKE_LOSS if post-delivery remake) (TX-02)
+    await consumeReservationsForAttempt(tx, attemptId, actorUserId, requestId, {
+      isPostDeliveryRemake,
+    });
 
     const [updatedAttempt] = await tx
       .update(preparationAttempts)
@@ -140,13 +160,7 @@ export async function startAttempt(
       throw new AppError(500, "INTERNAL_ERROR", "Không thể cập nhật lượt pha chế.");
     }
 
-    const [unit] = await tx
-      .select()
-      .from(orderUnits)
-      .where(eq(orderUnits.id, attempt.orderUnitId))
-      .limit(1);
-
-    if (unit) {
+    if (unit && !isPostDeliveryRemake) {
       await tx
         .update(orderUnits)
         .set({ status: "IN_PROGRESS", version: unit.version + 1 })
@@ -328,6 +342,9 @@ export async function deliverOrderUnit(
       );
     }
 
+    const isPostDeliveryRemake =
+      attempt.kind === "REMAKE" && unit.deliveredAt !== null;
+
     const now = new Date();
     const [updatedAttempt] = await tx
       .update(preparationAttempts)
@@ -339,97 +356,104 @@ export async function deliverOrderUnit(
       .where(eq(preparationAttempts.id, attempt.id))
       .returning();
 
-    const [updatedUnit] = await tx
-      .update(orderUnits)
-      .set({
-        status: "DELIVERED",
-        deliveredAt: now,
-        servingAttemptId: attempt.id,
-        version: unit.version + 1,
-      })
-      .where(eq(orderUnits.id, unit.id))
-      .returning();
+    let updatedUnit = unit;
+    if (!isPostDeliveryRemake) {
+      const [u] = await tx
+        .update(orderUnits)
+        .set({
+          status: "DELIVERED",
+          deliveredAt: now,
+          servingAttemptId: attempt.id,
+          version: unit.version + 1,
+        })
+        .where(eq(orderUnits.id, unit.id))
+        .returning();
+      if (!u) {
+        throw new AppError(500, "INTERNAL_ERROR", "Không thể cập nhật giao ly.");
+      }
+      updatedUnit = u;
 
-    if (!updatedAttempt || !updatedUnit) {
-      throw new AppError(500, "INTERNAL_ERROR", "Không thể cập nhật giao ly.");
-    }
-
-    await tx.insert(unitEvents).values({
-      orderUnitId: unit.id,
-      eventType: "DELIVERED",
-      oldState: unit.status,
-      newState: "DELIVERED",
-      actorUserId,
-    });
-
-    // TX-03: Recognize revenue ONLY on delivery, and reclassify WIP -> COGS with shared groupId
-    await tx
-      .insert(revenueEntries)
-      .values({
+      await tx.insert(unitEvents).values({
         orderUnitId: unit.id,
-        kind: "GROSS",
-        signedVnd: unit.grossVnd,
-        occurredAt: now,
-      })
-      .onConflictDoNothing();
+        eventType: "DELIVERED",
+        oldState: unit.status,
+        newState: "DELIVERED",
+        actorUserId,
+      });
 
-    if (unit.discountVnd > 0n) {
+      // TX-03: Recognize revenue ONLY on first delivery, and reclassify WIP -> COGS with shared groupId
       await tx
         .insert(revenueEntries)
         .values({
           orderUnitId: unit.id,
-          kind: "DISCOUNT",
-          signedVnd: -unit.discountVnd,
+          kind: "GROSS",
+          signedVnd: unit.grossVnd,
           occurredAt: now,
         })
         .onConflictDoNothing();
+
+      if (unit.discountVnd > 0n) {
+        await tx
+          .insert(revenueEntries)
+          .values({
+            orderUnitId: unit.id,
+            kind: "DISCOUNT",
+            signedVnd: -unit.discountVnd,
+            occurredAt: now,
+          })
+          .onConflictDoNothing();
+      }
+
+      const [wipEntry] = await tx
+        .select()
+        .from(costEntries)
+        .where(
+          and(
+            eq(costEntries.attemptId, attempt.id),
+            eq(costEntries.eventKind, "WIP_INCURRED"),
+            eq(costEntries.classification, "WIP"),
+          ),
+        )
+        .limit(1);
+
+      if (wipEntry && parseStrictDecimal(wipEntry.signedValue).gt(0)) {
+        const groupId = crypto.randomUUID();
+        const val = parseStrictDecimal(wipEntry.signedValue);
+        await tx
+          .insert(costEntries)
+          .values([
+            {
+              attemptId: attempt.id,
+              stockMovementId: wipEntry.stockMovementId,
+              eventKind: "DELIVERED_TO_COGS",
+              classification: "WIP",
+              signedValue: val.negated().toFixed(6),
+              groupId,
+              reason: "Kết chuyển WIP sang giá vốn khi giao ly",
+              occurredAt: now,
+            },
+            {
+              attemptId: attempt.id,
+              stockMovementId: wipEntry.stockMovementId,
+              eventKind: "DELIVERED_TO_COGS",
+              classification: "COGS",
+              signedValue: val.toFixed(6),
+              groupId,
+              reason: "Giá vốn ly đã giao",
+              occurredAt: now,
+            },
+          ])
+          .onConflictDoNothing();
+      }
     }
 
-    const [wipEntry] = await tx
-      .select()
-      .from(costEntries)
-      .where(
-        and(
-          eq(costEntries.attemptId, attempt.id),
-          eq(costEntries.eventKind, "WIP_INCURRED"),
-          eq(costEntries.classification, "WIP"),
-        ),
-      )
-      .limit(1);
-
-    if (wipEntry && parseStrictDecimal(wipEntry.signedValue).gt(0)) {
-      const groupId = crypto.randomUUID();
-      const val = parseStrictDecimal(wipEntry.signedValue);
-      await tx
-        .insert(costEntries)
-        .values([
-          {
-            attemptId: attempt.id,
-            stockMovementId: wipEntry.stockMovementId,
-            eventKind: "DELIVERED_TO_COGS",
-            classification: "WIP",
-            signedValue: val.negated().toFixed(6),
-            groupId,
-            reason: "Kết chuyển WIP sang giá vốn khi giao ly",
-            occurredAt: now,
-          },
-          {
-            attemptId: attempt.id,
-            stockMovementId: wipEntry.stockMovementId,
-            eventKind: "DELIVERED_TO_COGS",
-            classification: "COGS",
-            signedValue: val.toFixed(6),
-            groupId,
-            reason: "Giá vốn ly đã giao",
-            occurredAt: now,
-          },
-        ])
-        .onConflictDoNothing();
+    if (!updatedAttempt) {
+      throw new AppError(500, "INTERNAL_ERROR", "Không thể cập nhật giao ly.");
     }
 
     await recordAudit(tx, {
       actorUserId,
-      action: "UNIT_DELIVERED",
+      action: isPostDeliveryRemake ? "REMAKE_DELIVERED" : "UNIT_DELIVERED",
       objectType: "order_unit",
       objectId: unit.id,
       requestId,
@@ -440,6 +464,310 @@ export async function deliverOrderUnit(
       attemptId: updatedAttempt.id,
       status: updatedUnit.status,
       deliveredAt: updatedUnit.deliveredAt?.toISOString() ?? null,
+    };
+  });
+}
+
+async function releaseActiveReservations(
+  tx: Parameters<Parameters<ElixirDb["transaction"]>[0]>[0],
+  attemptId: string,
+  now: Date,
+) {
+  const activeRes = await tx
+    .select()
+    .from(stockReservations)
+    .where(
+      and(
+        eq(stockReservations.attemptId, attemptId),
+        eq(stockReservations.state, "ACTIVE"),
+      ),
+    )
+    .orderBy(asc(stockReservations.lotId));
+
+  for (const res of activeRes) {
+    const [lot] = await tx
+      .select()
+      .from(lots)
+      .where(eq(lots.id, res.lotId))
+      .for("update");
+    if (lot) {
+      const nextRes = parseStrictDecimal(lot.reservedQty).minus(
+        parseStrictDecimal(res.qty),
+      );
+      await tx
+        .update(lots)
+        .set({ reservedQty: (nextRes.isNegative() ? parseStrictDecimal("0") : nextRes).toFixed(6) })
+        .where(eq(lots.id, lot.id));
+    }
+    await tx
+      .update(stockReservations)
+      .set({ state: "RELEASED", updatedAt: now })
+      .where(eq(stockReservations.id, res.id));
+  }
+}
+
+async function reclassifyWipToLoss(
+  tx: Parameters<Parameters<ElixirDb["transaction"]>[0]>[0],
+  attemptId: string,
+  eventKind: "CANCEL_TO_LOSS" | "REMAKE_LOSS",
+  reason: string,
+  now: Date,
+) {
+  const [wipEntry] = await tx
+    .select()
+    .from(costEntries)
+    .where(
+      and(
+        eq(costEntries.attemptId, attemptId),
+        eq(costEntries.eventKind, "WIP_INCURRED"),
+        eq(costEntries.classification, "WIP"),
+      ),
+    )
+    .limit(1);
+
+  if (wipEntry && parseStrictDecimal(wipEntry.signedValue).gt(0)) {
+    const groupId = crypto.randomUUID();
+    const val = parseStrictDecimal(wipEntry.signedValue);
+    await tx
+      .insert(costEntries)
+      .values([
+        {
+          attemptId,
+          stockMovementId: wipEntry.stockMovementId,
+          eventKind,
+          classification: "WIP",
+          signedValue: val.negated().toFixed(6),
+          groupId,
+          reason,
+          occurredAt: now,
+        },
+        {
+          attemptId,
+          stockMovementId: wipEntry.stockMovementId,
+          eventKind,
+          classification: "LOSS",
+          signedValue: val.toFixed(6),
+          groupId,
+          reason,
+          occurredAt: now,
+        },
+      ])
+      .onConflictDoNothing();
+  }
+}
+
+export async function cancelOrderUnit(
+  db: ElixirDb,
+  unitId: string,
+  actorUserId: string,
+  rawInput: unknown,
+  requestId: string,
+) {
+  const parsed = CancelUnitRequestSchema.safeParse(rawInput);
+  if (!parsed.success) {
+    throw new AppError(422, "INVALID_INPUT", "Dữ liệu hủy ly không hợp lệ.");
+  }
+
+  return await db.transaction(async (tx) => {
+    await consumeApproval(tx, parsed.data.approvalId, "UNIT_CANCEL", unitId);
+
+    const [unit] = await tx
+      .select()
+      .from(orderUnits)
+      .where(eq(orderUnits.id, unitId))
+      .for("update");
+    if (!unit) {
+      throw new AppError(404, "NOT_FOUND", "Không tìm thấy ly.");
+    }
+    if (unit.status === "DELIVERED" || unit.status === "CANCELLED") {
+      throw new AppError(
+        409,
+        "INVALID_TRANSITION",
+        "Không thể hủy ly đã giao hoặc đã hủy.",
+      );
+    }
+
+    const attempts = await tx
+      .select()
+      .from(preparationAttempts)
+      .where(eq(preparationAttempts.orderUnitId, unitId))
+      .orderBy(desc(preparationAttempts.attemptNo));
+    const latest = attempts[0];
+    const now = new Date();
+
+    if (latest && latest.state !== "DISCARDED" && latest.state !== "DELIVERED") {
+      if (latest.state === "QUEUED") {
+        await releaseActiveReservations(tx, latest.id, now);
+      } else {
+        await reclassifyWipToLoss(
+          tx,
+          latest.id,
+          "CANCEL_TO_LOSS",
+          `Hủy ly sau khi bắt đầu pha: ${parsed.data.reason}`,
+          now,
+        );
+      }
+      await tx
+        .update(preparationAttempts)
+        .set({ state: "DISCARDED", version: latest.version + 1 })
+        .where(eq(preparationAttempts.id, latest.id));
+    }
+
+    await tx
+      .update(orderUnits)
+      .set({ status: "CANCELLED", version: unit.version + 1 })
+      .where(eq(orderUnits.id, unitId));
+
+    await tx.insert(unitEvents).values({
+      orderUnitId: unitId,
+      eventType: "CANCELLED",
+      oldState: unit.status,
+      newState: "CANCELLED",
+      actorUserId,
+      reason: parsed.data.reason,
+    });
+
+    await recordAudit(tx, {
+      actorUserId,
+      action: "UNIT_CANCELLED",
+      objectType: "order_unit",
+      objectId: unitId,
+      reason: parsed.data.reason,
+      requestId,
+    });
+
+    return { orderUnitId: unitId, status: "CANCELLED" };
+  });
+}
+
+export async function remakeOrderUnit(
+  db: ElixirDb,
+  unitId: string,
+  actorUserId: string,
+  rawInput: unknown,
+  requestId: string,
+) {
+  const parsed = RemakeUnitRequestSchema.safeParse(rawInput);
+  if (!parsed.success) {
+    throw new AppError(422, "INVALID_INPUT", "Dữ liệu làm lại không hợp lệ.");
+  }
+
+  return await db.transaction(async (tx) => {
+    await consumeApproval(tx, parsed.data.approvalId, "UNIT_REMAKE", unitId);
+
+    const [unit] = await tx
+      .select()
+      .from(orderUnits)
+      .where(eq(orderUnits.id, unitId))
+      .for("update");
+    if (!unit) {
+      throw new AppError(404, "NOT_FOUND", "Không tìm thấy ly.");
+    }
+    if (unit.status === "CANCELLED" || unit.status === "PENDING") {
+      throw new AppError(
+        409,
+        "INVALID_TRANSITION",
+        "Chỉ có thể làm lại ly đã tiếp nhận.",
+      );
+    }
+
+    const attempts = await tx
+      .select()
+      .from(preparationAttempts)
+      .where(eq(preparationAttempts.orderUnitId, unitId))
+      .orderBy(desc(preparationAttempts.attemptNo));
+    const latest = attempts[0];
+    const nextAttemptNo = (latest?.attemptNo ?? 0) + 1;
+    const now = new Date();
+
+    // BR-17: If undelivered attempt is discarded during remake, release or move WIP->LOSS
+    if (
+      unit.deliveredAt === null &&
+      latest &&
+      latest.state !== "DISCARDED" &&
+      latest.state !== "DELIVERED"
+    ) {
+      if (latest.state === "QUEUED") {
+        await releaseActiveReservations(tx, latest.id, now);
+      } else {
+        await reclassifyWipToLoss(
+          tx,
+          latest.id,
+          "REMAKE_LOSS",
+          `Hỏng tại quầy trước giao: ${parsed.data.reason}`,
+          now,
+        );
+      }
+      await tx
+        .update(preparationAttempts)
+        .set({ state: "DISCARDED", version: latest.version + 1 })
+        .where(eq(preparationAttempts.id, latest.id));
+    }
+
+    const [newAttempt] = await tx
+      .insert(preparationAttempts)
+      .values({
+        orderUnitId: unitId,
+        attemptNo: nextAttemptNo,
+        kind: "REMAKE",
+        state: "QUEUED",
+        acceptedAt: now,
+      })
+      .returning();
+
+    if (!newAttempt) {
+      throw new AppError(500, "INTERNAL_ERROR", "Không thể tạo lượt làm lại.");
+    }
+
+    const bom = await tx
+      .select()
+      .from(unitRecipeComponents)
+      .where(eq(unitRecipeComponents.orderUnitId, unitId));
+
+    if (bom.length > 0) {
+      await reserveFefoForUnits(tx, [
+        {
+          attemptId: newAttempt.id,
+          components: bom.map((b) => ({
+            inventoryItemId: b.inventoryItemId,
+            qtyBase: b.qtyBase,
+          })),
+        },
+      ]);
+    }
+
+    if (unit.deliveredAt === null) {
+      await tx
+        .update(orderUnits)
+        .set({ status: "QUEUED", version: unit.version + 1 })
+        .where(eq(orderUnits.id, unitId));
+    }
+
+    await tx.insert(unitEvents).values({
+      orderUnitId: unitId,
+      eventType: "REMAKE_CREATED",
+      oldState: unit.status,
+      newState: unit.status,
+      actorUserId,
+      reason: parsed.data.reason,
+    });
+
+    await recordAudit(tx, {
+      actorUserId,
+      action: "UNIT_REMAKE_CREATED",
+      objectType: "order_unit",
+      objectId: unitId,
+      reason: parsed.data.reason,
+      requestId,
+      safeChanges: { attemptId: newAttempt.id, attemptNo: nextAttemptNo },
+    });
+
+    return {
+      orderUnitId: unitId,
+      attemptId: newAttempt.id,
+      attemptNo: newAttempt.attemptNo,
+      kind: newAttempt.kind,
+      state: newAttempt.state,
     };
   });
 }

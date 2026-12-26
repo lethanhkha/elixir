@@ -9,6 +9,7 @@ import {
   getCostReport,
   getInventoryReport,
   getSalesReport,
+  getUnitTrace,
 } from "./service.js";
 
 export function createReportRoutes(opts: {
@@ -39,6 +40,11 @@ export function createReportRoutes(opts: {
 
   router.get("/inventory", async (c) => {
     const data = await getInventoryReport(opts.db);
+    return c.json({ data });
+  });
+
+  router.get("/trace/units/:id", async (c) => {
+    const data = await getUnitTrace(opts.db, c.req.param("id"));
     return c.json({ data });
   });
 

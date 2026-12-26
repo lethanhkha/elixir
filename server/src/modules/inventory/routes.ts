@@ -8,6 +8,16 @@ import {
   requireStaffSession,
 } from "../identity/middleware.js";
 import {
+  cancelStockCount,
+  createProductionBatch,
+  createStockCount,
+  createWaste,
+  listProductionBatches,
+  listStockCounts,
+  postStockCount,
+  submitStockCount,
+} from "./operations.js";
+import {
   createGoodsReceipt,
   listInventoryItems,
   listInventoryLots,
@@ -61,6 +71,130 @@ export function createInventoryRoutes(opts: {
         c.get("requestId"),
       );
       return c.json({ data: result.body }, result.status as 201);
+    },
+  );
+
+  router.get(
+    "/production",
+    requireRoles(["INVENTORY", "MANAGER", "OWNER"]),
+    async (c) => {
+      const data = await listProductionBatches(opts.db);
+      return c.json({ data });
+    },
+  );
+
+  router.post(
+    "/production",
+    requireCsrf(),
+    requireRoles(["INVENTORY", "MANAGER", "OWNER"]),
+    async (c) => {
+      const idempotencyKey = c.req.header("idempotency-key")?.trim();
+      if (!idempotencyKey) {
+        throw new AppError(400, "INVALID_INPUT", "Thiếu header Idempotency-Key.");
+      }
+      const body = await c.req.json().catch(() => null);
+      const staff = c.get("staffSession")!;
+      const result = await createProductionBatch(
+        opts.db,
+        staff.user.id,
+        body,
+        idempotencyKey,
+        c.get("requestId"),
+      );
+      return c.json({ data: result.body }, result.status as 201);
+    },
+  );
+
+  router.post(
+    "/waste",
+    requireCsrf(),
+    requireRoles(["MANAGER", "OWNER"]),
+    async (c) => {
+      const idempotencyKey = c.req.header("idempotency-key")?.trim();
+      if (!idempotencyKey) {
+        throw new AppError(400, "INVALID_INPUT", "Thiếu header Idempotency-Key.");
+      }
+      const body = await c.req.json().catch(() => null);
+      const staff = c.get("staffSession")!;
+      const result = await createWaste(
+        opts.db,
+        staff.user.id,
+        body,
+        idempotencyKey,
+        c.get("requestId"),
+      );
+      return c.json({ data: result.body }, result.status as 201);
+    },
+  );
+
+  router.get(
+    "/counts",
+    requireRoles(["INVENTORY", "MANAGER", "OWNER"]),
+    async (c) => {
+      const data = await listStockCounts(opts.db);
+      return c.json({ data });
+    },
+  );
+
+  router.post(
+    "/counts",
+    requireCsrf(),
+    requireRoles(["INVENTORY", "MANAGER", "OWNER"]),
+    async (c) => {
+      const body = await c.req.json().catch(() => null);
+      const staff = c.get("staffSession")!;
+      const data = await createStockCount(
+        opts.db,
+        staff.user.id,
+        body,
+        c.get("requestId"),
+      );
+      return c.json({ data }, 201);
+    },
+  );
+
+  router.post(
+    "/counts/:id/submit",
+    requireCsrf(),
+    requireRoles(["INVENTORY", "MANAGER", "OWNER"]),
+    async (c) => {
+      const body = await c.req.json().catch(() => null);
+      const data = await submitStockCount(opts.db, c.req.param("id"), body);
+      return c.json({ data });
+    },
+  );
+
+  router.post(
+    "/counts/:id/post",
+    requireCsrf(),
+    requireRoles(["MANAGER", "OWNER"]),
+    async (c) => {
+      const body = await c.req.json().catch(() => null);
+      const staff = c.get("staffSession")!;
+      const data = await postStockCount(
+        opts.db,
+        c.req.param("id"),
+        staff.user.id,
+        body,
+        c.get("requestId"),
+      );
+      return c.json({ data });
+    },
+  );
+
+  router.post(
+    "/counts/:id/cancel",
+    requireCsrf(),
+    requireRoles(["INVENTORY", "MANAGER", "OWNER"]),
+    async (c) => {
+      const staff = c.get("staffSession")!;
+      const data = await cancelStockCount(
+        opts.db,
+        c.req.param("id"),
+        staff.user.id,
+        c.get("requestId"),
+      );
+      return c.json({ data });
     },
   );
 
