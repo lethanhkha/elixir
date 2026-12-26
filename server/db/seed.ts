@@ -402,6 +402,13 @@ async function seed() {
         lowStockThreshold: string;
       }> = [
         {
+          sku: "INV-MANGO-RAW",
+          name: "Xoài nguyên liệu",
+          baseUnit: "G",
+          kind: "RAW",
+          lowStockThreshold: "1000",
+        },
+        {
           sku: "INV-PUREE-MANGO",
           name: "Puree xoài",
           baseUnit: "G",
@@ -466,6 +473,12 @@ async function seed() {
         .limit(1);
 
       const lotSeeds = [
+        {
+          code: "LOT-MANGO-01",
+          sku: "INV-MANGO-RAW",
+          qty: "10000.000000",
+          value: "300000.000000",
+        },
         {
           code: "LOT-PUREE-01",
           sku: "INV-PUREE-MANGO",
