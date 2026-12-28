@@ -28,14 +28,6 @@ const ScrollFlight3DStage = lazy(() =>
   })),
 );
 
-const TONE_COLOR_MAP: Record<string, string> = {
-  mango: "#E3A33E",
-  espresso: "#563B2E",
-  avocado: "#899D58",
-  citrus: "#E88A38",
-  botanical: "#5A7A58",
-};
-
 const EDITORIAL_EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
 
 interface HeroSlide {
@@ -47,6 +39,7 @@ interface HeroSlide {
   flavorName: string;
   badge: string;
   notes: string;
+  targetImageKey: string;
 }
 
 const HERO_SLIDES: HeroSlide[] = [
@@ -60,6 +53,7 @@ const HERO_SLIDES: HeroSlide[] = [
     flavorName: "Mango Amber",
     badge: "Bán chạy · Từ 39.000đ",
     notes: "Puree xoài · Trà nhài · Đá viên trong suốt",
+    targetImageKey: "/images/products/tra-xoai.jpg",
   },
   {
     id: "espresso",
@@ -71,6 +65,7 @@ const HERO_SLIDES: HeroSlide[] = [
     flavorName: "Roasted Espresso",
     badge: "Đặc trưng · Từ 35.000đ",
     notes: "Robusta rang mộc · Sữa đặc · Đá đập",
+    targetImageKey: "/images/products/ca-phe-sua-da.jpg",
   },
   {
     id: "avocado",
@@ -82,6 +77,7 @@ const HERO_SLIDES: HeroSlide[] = [
     flavorName: "Creamy Avocado",
     badge: "Tươi mỗi ngày · Từ 45.000đ",
     notes: "Bơ sáp · Sữa tươi · Ít ngọt",
+    targetImageKey: "/images/products/sinh-to-bo.jpg",
   },
 ];
 
@@ -268,12 +264,9 @@ function CraftChapterRow({
 
 function CraftStorySection({
   reducedMotion,
-  activeChapter,
 }: {
   reducedMotion: boolean;
-  activeChapter: number;
 }) {
-  const current = CRAFT_CHAPTERS[activeChapter - 1] ?? CRAFT_CHAPTERS[0]!;
   return (
     <section
       aria-label="Câu chuyện pha chế Elixir"
@@ -292,42 +285,15 @@ function CraftStorySection({
         </p>
       </div>
 
-      <div className="mt-8 grid items-start gap-8 lg:grid-cols-12 lg:gap-10">
-        {/* Dedicated Sticky Empty 3D Showcase Pedestal — 0px overlap with text */}
-        <div className="hidden lg:sticky lg:top-24 lg:col-span-5 lg:block">
-          <div className="flex h-[460px] flex-col justify-between border border-[var(--hairline)] bg-[var(--stone-tint)]/35 p-4">
-            <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--slate-muted)]">
-              <span>Bệ trưng bày 3D</span>
-              <span className="tabular-nums text-[var(--coral)]">
-                {current.number}
-              </span>
-            </div>
-            <div
-              data-cup-slot="story"
-              aria-hidden="true"
-              className="pointer-events-none flex-1"
-            />
-            <div className="border-t border-[var(--hairline)] pt-3">
-              <p className="font-display text-sm font-bold text-[var(--ink)]">
-                {current.title}
-              </p>
-              <p className="mt-0.5 text-[11px] text-[var(--slate-muted)]">
-                {current.detail}
-              </p>
-            </div>
-          </div>
-        </div>
-
-        <div className="space-y-12 lg:col-span-7">
-          {CRAFT_CHAPTERS.map((chapter, index) => (
-            <CraftChapterRow
-              key={chapter.number}
-              chapter={chapter}
-              index={index}
-              reducedMotion={reducedMotion}
-            />
-          ))}
-        </div>
+      <div className="mt-8 grid items-start gap-6 md:grid-cols-3">
+        {CRAFT_CHAPTERS.map((chapter, index) => (
+          <CraftChapterRow
+            key={chapter.number}
+            chapter={chapter}
+            index={index}
+            reducedMotion={reducedMotion}
+          />
+        ))}
       </div>
     </section>
   );
@@ -339,13 +305,7 @@ export function HomePage() {
   const [isPaused, setIsPaused] = useState(false);
   const [isHoverOrFocus, setIsHoverOrFocus] = useState(false);
   const [flightEnabled, setFlightEnabled] = useState(true);
-  const [activeChapter, setActiveChapter] = useState(1);
-  const [hoveredFlavor, setHoveredFlavor] = useState<{
-    color: string;
-    name: string;
-    tone: string;
-    price?: number;
-  } | null>(null);
+  const [cupLanded, setCupLanded] = useState(false);
   const heroRef = useRef<HTMLElement | null>(null);
 
   const effectivePaused = prefersReducedMotion || isPaused || isHoverOrFocus;
@@ -372,9 +332,6 @@ export function HomePage() {
   });
 
   const slide = HERO_SLIDES[activeIndex] ?? HERO_SLIDES[0]!;
-  const stageColor = hoveredFlavor?.color ?? slide.flavorColor;
-  const stageName = hoveredFlavor?.name ?? slide.flavorName;
-  const stageTone = hoveredFlavor?.tone ?? slide.id;
 
   return (
     <div className="relative min-h-screen bg-[var(--cream)] text-[var(--ink)]">
@@ -382,11 +339,12 @@ export function HomePage() {
       {!prefersReducedMotion && flightEnabled && (
         <Suspense fallback={null}>
           <ScrollFlight3DStage
-            flavorColor={stageColor}
-            flavorName={stageName}
-            toneId={stageTone}
+            flavorColor={slide.flavorColor}
+            flavorName={slide.flavorName}
+            toneId={slide.id}
+            targetImageKey={slide.targetImageKey}
             flightEnabled={flightEnabled}
-            onActiveChapterChange={setActiveChapter}
+            onLandedChange={setCupLanded}
           />
         </Suspense>
       )}
@@ -574,12 +532,9 @@ export function HomePage() {
         </section>
 
         {/* 3-Chapter Scroll-Driven Craft Storytelling */}
-        <CraftStorySection
-          reducedMotion={prefersReducedMotion}
-          activeChapter={activeChapter}
-        />
+        <CraftStorySection reducedMotion={prefersReducedMotion} />
 
-        {/* 5 Product Shelves with Sticky 3D Tasting Pedestal */}
+        {/* 5 Product Shelves — Hero 3D cup flies straight onto the matching drink photo */}
         <section id="product-shelves" className="mt-16 space-y-8">
           <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[var(--hairline)] pb-4">
             <div>
@@ -588,7 +543,7 @@ export function HomePage() {
                 5 nhóm đồ uống tại quầy<span className="text-[var(--coral)]">.</span>
               </h2>
               <p className="mt-1 text-xs text-[var(--slate-muted)]">
-                Di chuột vào từng món để xem ly 3D bên phải đổi vị trực tiếp.
+                Cuộn xuống để xem ly nước từ phần đầu trang bay đúng vào vị trí món tương ứng.
               </p>
             </div>
             <Link
@@ -602,163 +557,113 @@ export function HomePage() {
             </Link>
           </div>
 
-          <div className="grid items-start gap-8 lg:grid-cols-12">
-            <div className="lg:col-span-8">
-              {isLoading ? (
-                <div className="grid gap-4 sm:grid-cols-2">
-                  {[1, 2, 3, 4].map((k) => (
-                    <div
-                      key={k}
-                      className="hairline-card h-28 animate-pulse bg-[var(--stone-tint)]/50 p-5"
-                    />
-                  ))}
-                </div>
-              ) : (
-                <div className="space-y-8">
-                  {menu?.categories.map((cat) => (
-                    <div key={cat.id} className="space-y-3">
-                      <div className="flex items-center justify-between">
-                        <h3 className="font-display text-lg font-bold">
-                          {cat.name}
-                        </h3>
-                        <Link
-                          to={`/menu#${cat.code}`}
-                          className="text-xs font-semibold uppercase tracking-wider text-[var(--slate-muted)] hover:text-[var(--ink)]"
-                        >
-                          Xem nhóm →
-                        </Link>
-                      </div>
-                      <div className="grid gap-4 sm:grid-cols-2">
-                        {cat.products.map((prod) => {
-                          const minPrice = Math.min(
-                            ...prod.variants.map((v) => v.basePriceVnd),
-                          );
-                          return (
-                            <Link
-                              key={prod.id}
-                              to={`/menu?product=${encodeURIComponent(prod.id)}`}
-                              onMouseEnter={() =>
-                                setHoveredFlavor({
-                                  color:
-                                    TONE_COLOR_MAP[prod.flavorTone] ?? "#E3A33E",
-                                  name: prod.name,
-                                  tone: prod.flavorTone,
-                                  price: minPrice,
-                                })
-                              }
-                              onMouseLeave={() => setHoveredFlavor(null)}
-                              onFocus={() =>
-                                setHoveredFlavor({
-                                  color:
-                                    TONE_COLOR_MAP[prod.flavorTone] ?? "#E3A33E",
-                                  name: prod.name,
-                                  tone: prod.flavorTone,
-                                  price: minPrice,
-                                })
-                              }
-                              onBlur={() => setHoveredFlavor(null)}
-                              className="hairline-card group flex items-center justify-between gap-4 p-4 text-[var(--ink)] no-underline transition-colors hover:bg-[var(--stone-tint)]/45"
+          <div className="w-full">
+            {isLoading ? (
+              <div className="grid gap-4 sm:grid-cols-2">
+                {[1, 2, 3, 4].map((k) => (
+                  <div
+                    key={k}
+                    className="hairline-card h-28 animate-pulse bg-[var(--stone-tint)]/50 p-5"
+                  />
+                ))}
+              </div>
+            ) : (
+              <div className="space-y-8">
+                {menu?.categories.map((cat) => (
+                  <div key={cat.id} className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <h3 className="font-display text-lg font-bold">
+                        {cat.name}
+                      </h3>
+                      <Link
+                        to={`/menu#${cat.code}`}
+                        className="text-xs font-semibold uppercase tracking-wider text-[var(--slate-muted)] hover:text-[var(--ink)]"
+                      >
+                        Xem nhóm →
+                      </Link>
+                    </div>
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      {cat.products.map((prod) => {
+                        const minPrice = Math.min(
+                          ...prod.variants.map((v) => v.basePriceVnd),
+                        );
+                        const isTargetProduct =
+                          prod.imageKey === slide.targetImageKey;
+                        const isHighlighted = cupLanded && isTargetProduct;
+                        return (
+                          <Link
+                            key={prod.id}
+                            to={`/menu?product=${encodeURIComponent(prod.id)}`}
+                            className={`hairline-card group flex items-center justify-between gap-4 p-4 text-[var(--ink)] no-underline transition-all duration-300 hover:bg-[var(--stone-tint)]/45 ${
+                              isHighlighted
+                                ? "bg-[var(--stone-tint)]/55 ring-2 ring-[var(--coral)]/65"
+                                : ""
+                            }`}
+                          >
+                            <div
+                              data-drink-target={prod.imageKey}
+                              className="h-24 w-24 shrink-0 overflow-hidden border border-[var(--hairline)]"
                             >
                               <ProductImage
                                 imageKey={prod.imageKey}
                                 name={prod.name}
-                                className="h-20 w-20 shrink-0 overflow-hidden border border-[var(--hairline)]"
+                                className="h-full w-full"
                                 imgClassName="transition-transform duration-500 ease-out group-hover:scale-[1.06]"
                               />
-                              <div className="min-w-0 flex-1">
-                                <div className="flex items-center gap-2">
-                                  <h4 className="font-display text-base font-bold">
-                                    {prod.name}
-                                  </h4>
-                                  {prod.temporarilyUnavailable && (
-                                    <span className="border border-[var(--coral-wash-border)] bg-[var(--coral-wash-bg)] px-1.5 py-0.5 text-[10px] font-semibold uppercase text-[var(--ink)]">
-                                      Tạm hết
-                                    </span>
-                                  )}
-                                </div>
-                                <p className="mt-1 line-clamp-2 text-xs text-[var(--slate-muted)]">
-                                  {prod.description}
-                                </p>
+                            </div>
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center gap-2">
+                                <h4 className="font-display text-base font-bold">
+                                  {prod.name}
+                                </h4>
+                                {prod.temporarilyUnavailable && (
+                                  <span className="border border-[var(--coral-wash-border)] bg-[var(--coral-wash-bg)] px-1.5 py-0.5 text-[10px] font-semibold uppercase text-[var(--ink)]">
+                                    Tạm hết
+                                  </span>
+                                )}
                               </div>
-                              <span className="shrink-0 tabular-nums text-sm font-bold">
-                                {formatVnd(minPrice)}
-                              </span>
-                            </Link>
-                          );
-                        })}
-                      </div>
+                              <p className="mt-1 line-clamp-2 text-xs text-[var(--slate-muted)]">
+                                {prod.description}
+                              </p>
+                            </div>
+                            <span className="shrink-0 tabular-nums text-sm font-bold">
+                              {formatVnd(minPrice)}
+                            </span>
+                          </Link>
+                        );
+                      })}
                     </div>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            {/* Dedicated Sticky Empty 3D Tasting Pedestal — 0px overlap with menu cards */}
-            <aside className="hidden lg:sticky lg:top-24 lg:col-span-4 lg:block">
-              <div className="flex h-[460px] flex-col justify-between border border-[var(--hairline)] bg-[var(--stone-tint)]/35 p-4">
-                <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--slate-muted)]">
-                  <span>Xem trước hương vị</span>
-                  <span
-                    className="h-2.5 w-2.5 rounded-full"
-                    style={{ backgroundColor: stageColor }}
-                  />
-                </div>
-                <div
-                  data-cup-slot="shelves"
-                  aria-hidden="true"
-                  className="pointer-events-none flex-1"
-                />
-                <div className="flex items-end justify-between border-t border-[var(--hairline)] pt-3">
-                  <div className="min-w-0">
-                    <p className="truncate font-display text-sm font-bold text-[var(--ink)]">
-                      {stageName}
-                    </p>
-                    <p className="text-[11px] text-[var(--slate-muted)]">
-                      Rê chuột vào món để đổi vị
-                    </p>
                   </div>
-                  {hoveredFlavor?.price !== undefined && (
-                    <span className="shrink-0 tabular-nums text-sm font-bold text-[var(--coral)]">
-                      {formatVnd(hoveredFlavor.price)}
-                    </span>
-                  )}
-                </div>
+                ))}
               </div>
-            </aside>
+            )}
           </div>
         </section>
 
-        {/* Finale CTA landing stage for the floating 3D cup */}
+        {/* Finale CTA banner */}
         <section
           aria-label="Khám phá thực đơn Elixir"
-          className="hairline-card mt-20 grid items-center gap-6 bg-[var(--stone-tint)]/40 p-8 md:grid-cols-12"
+          className="hairline-card mt-20 flex flex-col items-start justify-between gap-6 bg-[var(--stone-tint)]/40 p-8 sm:flex-row sm:items-center"
         >
-          <div className="md:col-span-7">
+          <div className="max-w-xl">
             <p className="eyebrow">ELIXIR · SẴN SÀNG PHỤC VỤ</p>
             <h2 className="mt-2 font-display text-3xl font-extrabold sm:text-4xl">
               Chọn vị của bạn hôm nay<span className="text-[var(--coral)]">.</span>
             </h2>
-            <p className="mt-3 max-w-md text-sm text-[var(--slate-muted)]">
+            <p className="mt-3 text-sm text-[var(--slate-muted)]">
               Đặt trước lấy ngay hoặc quét mã QR tại bàn. Tùy chỉnh mức đường,
               đá và topping theo đúng gu của riêng bạn.
             </p>
-            <Link
-              to="/menu"
-              className="mt-6 inline-flex items-center gap-2 bg-[var(--ink)] px-6 py-3 text-sm font-semibold text-[var(--cream)] no-underline transition-opacity hover:opacity-90"
-            >
-              <span>Khám phá toàn bộ Menu</span>
-              <span className="text-[var(--coral)]" aria-hidden="true">
-                →
-              </span>
-            </Link>
           </div>
-          <div className="hidden md:col-span-5 lg:block">
-            <div
-              data-cup-slot="finale"
-              aria-hidden="true"
-              className="pointer-events-none h-[340px] border border-[var(--hairline)] bg-[var(--cream)]/50"
-            />
-          </div>
+          <Link
+            to="/menu"
+            className="inline-flex shrink-0 items-center gap-2 bg-[var(--ink)] px-6 py-3 text-sm font-semibold text-[var(--cream)] no-underline transition-opacity hover:opacity-90"
+          >
+            <span>Khám phá toàn bộ Menu</span>
+            <span className="text-[var(--coral)]" aria-hidden="true">
+              →
+            </span>
+          </Link>
         </section>
       </main>
     </div>

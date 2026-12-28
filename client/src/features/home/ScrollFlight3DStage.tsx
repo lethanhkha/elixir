@@ -6,21 +6,9 @@ export interface ScrollFlight3DStageProps {
   flavorColor: string;
   flavorName: string;
   toneId?: string;
+  targetImageKey?: string;
   flightEnabled?: boolean;
-  onActiveChapterChange?: (chapter: number) => void;
-}
-
-const SLOT_NAMES = ["hero", "story", "shelves", "finale"] as const;
-type SlotName = (typeof SLOT_NAMES)[number];
-
-interface SlotSample {
-  name: SlotName;
-  cx: number;
-  cy: number;
-  h: number;
-  w: number;
-  distFromCenter: number;
-  visible: boolean;
+  onLandedChange?: (landed: boolean) => void;
 }
 
 function screenToWorld(
@@ -69,18 +57,35 @@ function computeFitScale(
   return THREE.MathUtils.clamp(Math.min(byHeight, byWidth), 0.62, 1.48);
 }
 
+function computeThumbScale(
+  rectHeight: number,
+  rectWidth: number,
+  vh: number,
+  camera: THREE.PerspectiveCamera,
+): number {
+  const fovRad = (camera.fov * Math.PI) / 180;
+  const worldViewportH = 2 * Math.tan(fovRad / 2) * camera.position.z;
+  const targetWorldH = (rectHeight / vh) * worldViewportH;
+  const targetWorldW = (rectWidth / vh) * worldViewportH;
+  const byHeight = (targetWorldH * 0.96) / 2.56;
+  const byWidth = (targetWorldW * 0.96) / 1.92;
+  return THREE.MathUtils.clamp(Math.min(byHeight, byWidth), 0.2, 0.42);
+}
+
 export function ScrollFlight3DStage({
   flavorColor,
   flavorName,
   toneId,
+  targetImageKey,
   flightEnabled = true,
-  onActiveChapterChange,
+  onLandedChange,
 }: ScrollFlight3DStageProps) {
   const canvasHostRef = useRef<HTMLDivElement | null>(null);
   const cupCtrlRef = useRef<ReturnType<typeof buildPhotoRealDrinkStage> | null>(null);
   const prevFlavorRef = useRef({ color: flavorColor, tone: toneId });
-  const chapterCbRef = useRef(onActiveChapterChange);
-  const lastChapterRef = useRef(1);
+  const targetKeyRef = useRef(targetImageKey);
+  const landedCbRef = useRef(onLandedChange);
+  const lastLandedRef = useRef(false);
   const dragRef = useRef({
     active: false,
     startX: 0,
@@ -93,8 +98,12 @@ export function ScrollFlight3DStage({
   const [webglFailed, setWebglFailed] = useState(false);
 
   useEffect(() => {
-    chapterCbRef.current = onActiveChapterChange;
-  }, [onActiveChapterChange]);
+    targetKeyRef.current = targetImageKey;
+  }, [targetImageKey]);
+
+  useEffect(() => {
+    landedCbRef.current = onLandedChange;
+  }, [onLandedChange]);
 
   // Trigger smooth whip-spin flavor morph when active flavor/hover changes
   useEffect(() => {
@@ -180,26 +189,7 @@ export function ScrollFlight3DStage({
     };
     resize();
 
-    const detectActiveChapter = (): number => {
-      const chapters = document.querySelectorAll<HTMLElement>(
-        "[data-story-chapter]",
-      );
-      let best = 1;
-      let bestDist = Infinity;
-      const center = vh * 0.48;
-      chapters.forEach((el) => {
-        const r = el.getBoundingClientRect();
-        const mid = r.top + r.height / 2;
-        const dist = Math.abs(mid - center);
-        if (dist < bestDist) {
-          bestDist = dist;
-          best = Number(el.dataset.storyChapter ?? "1") || 1;
-        }
-      });
-      return best;
-    };
-
-    const computeLiveSlotTarget = () => {
+    const computeFlightToProductTarget = () => {
       if (!isDesktopFlight) {
         return {
           x: 0,
@@ -210,32 +200,14 @@ export function ScrollFlight3DStage({
           explode: 0.05,
           lift: 0,
           opacity: 1,
+          inputDamp: 1,
         };
       }
 
-      const samples: SlotSample[] = [];
-      const viewCenter = vh * 0.5;
-      for (const name of SLOT_NAMES) {
-        const el = document.querySelector<HTMLElement>(
-          `[data-cup-slot="${name}"]`,
-        );
-        if (!el) continue;
-        const r = el.getBoundingClientRect();
-        if (r.width < 10 || r.height < 10) continue;
-        const cy = r.top + r.height / 2;
-        const visible = r.bottom > 40 && r.top < vh - 40;
-        samples.push({
-          name,
-          cx: r.left + r.width / 2,
-          cy,
-          w: r.width,
-          h: r.height,
-          distFromCenter: Math.abs(cy - viewCenter),
-          visible,
-        });
-      }
-
-      if (samples.length === 0) {
+      const heroEl = document.querySelector<HTMLElement>(
+        '[data-cup-slot="hero"]',
+      );
+      if (!heroEl) {
         return {
           x: 0,
           y: 0,
@@ -245,78 +217,95 @@ export function ScrollFlight3DStage({
           explode: 0.04,
           lift: 0,
           opacity: 0,
+          inputDamp: 0,
         };
       }
 
-      // Pick the slot whose center is closest to the viewport center
-      // (sticky pedestals stay cleanly near viewport center while active!)
-      const active = samples.reduce((best, cur) =>
-        cur.distFromCenter < best.distFromCenter ? cur : best,
+      const heroRect = heroEl.getBoundingClientRect();
+      const p0x = heroRect.left + heroRect.width / 2;
+      const p0y = heroRect.top + heroRect.height / 2;
+      const heroScale = computeFitScale(heroRect.height, heroRect.width, vh, camera);
+
+      const key = targetKeyRef.current;
+      const destEl = key
+        ? document.querySelector<HTMLElement>(
+            `[data-drink-target="${key.replace(/"/g, '\\"')}"]`,
+          )
+        : null;
+
+      if (!destEl) {
+        if (lastLandedRef.current) {
+          lastLandedRef.current = false;
+          landedCbRef.current?.(false);
+        }
+        const worldHero = screenToWorld(p0x, p0y, vw, vh, camera);
+        return {
+          x: worldHero.x,
+          y: worldHero.y,
+          scale: heroScale,
+          tiltZ: -0.1,
+          pitchX: 0.04,
+          explode: 0.04,
+          lift: 0,
+          opacity: heroRect.bottom > 0 ? 1 : 0,
+          inputDamp: 1,
+        };
+      }
+
+      const destRect = destEl.getBoundingClientRect();
+      const p2x = destRect.left + destRect.width / 2;
+      const p2y = destRect.top + destRect.height / 2;
+      const destDocCenterY = destRect.top + window.scrollY + destRect.height / 2;
+      const endScroll = Math.max(160, destDocCenterY - vh * 0.52);
+
+      const rawT = clamp01(window.scrollY / endScroll);
+      const t = smoothstep(rawT);
+
+      // Arc gently toward the right edge mid-flight so the cup avoids covering center copy
+      const p1x = Math.min(vw - 110, Math.max(p0x, p2x) + 120);
+      const p1y = vh * 0.46;
+
+      const inv = 1 - t;
+      const cx = inv * inv * p0x + 2 * inv * t * p1x + t * t * p2x;
+      const cy = inv * inv * p0y + 2 * inv * t * p1y + t * t * p2y;
+
+      const worldCenter = screenToWorld(cx, cy, vw, vh, camera);
+      const destScale = computeThumbScale(
+        destRect.height,
+        destRect.width,
+        vh,
+        camera,
       );
+      const scale = THREE.MathUtils.lerp(heroScale, destScale, t);
 
-      // Compute exact world position & pixel-locked scale matching the pedestal box
-      const worldCenter = screenToWorld(active.cx, active.cy, vw, vh, camera);
-      const fitScale = computeFitScale(active.h, active.w, vh, camera);
+      const midArc = Math.sin(t * Math.PI);
+      const tiltZ = -0.1 * (1 - t) + midArc * 0.16;
+      const pitchX = 0.04 * (1 - t) + midArc * 0.06;
+      const explode = 0.04 + midArc * 0.45;
+      const lift = midArc;
 
-      let tiltZ = -0.14;
-      let pitchX = 0.04;
-      let explode = 0.04;
-      let lift = 0;
-      let opacity = 1;
+      // Cross-fade into the real product card photo right as it lands
+      const fadeT = clamp01((rawT - 0.88) / 0.12);
+      const opacity = 1 - smoothstep(fadeT);
 
-      if (active.name === "hero") {
-        tiltZ = -0.14;
-        pitchX = 0.04;
-        explode = 0.04;
-        lift = 0;
-      } else if (active.name === "story") {
-        const ch = detectActiveChapter();
-        if (ch !== lastChapterRef.current) {
-          lastChapterRef.current = ch;
-          chapterCbRef.current?.(ch);
-        }
-        lift = 1;
-        if (ch === 1) {
-          tiltZ = 0.14;
-          pitchX = 0.08;
-          explode = 0.72;
-        } else if (ch === 2) {
-          tiltZ = -0.1;
-          pitchX = 0.28;
-          explode = 0.34;
-        } else {
-          tiltZ = 0.06;
-          pitchX = 0.06;
-          explode = 0.08;
-        }
-      } else if (active.name === "shelves") {
-        tiltZ = -0.08;
-        pitchX = 0.04;
-        explode = 0.05;
-        lift = 1;
-      } else if (active.name === "finale") {
-        tiltZ = 0.1;
-        pitchX = 0.02;
-        explode = 0.14;
-        lift = 1;
-        // Fade cleanly only if finale pedestal is scrolling out past top
-        const outT = clamp01((active.cy + active.h * 0.4) / (vh * 0.55));
-        opacity = smoothstep(outT);
+      const landed = rawT >= 0.9;
+      if (landed !== lastLandedRef.current) {
+        lastLandedRef.current = landed;
+        landedCbRef.current?.(landed);
       }
 
-      if (!active.visible) {
-        opacity = 0;
-      }
+      const inputDamp = rawT <= 0.08 ? 1 : Math.max(0, 1 - t * 1.15);
 
       return {
         x: worldCenter.x,
         y: worldCenter.y,
-        scale: fitScale,
+        scale,
         tiltZ,
         pitchX,
         explode,
         lift,
         opacity,
+        inputDamp,
       };
     };
 
@@ -410,7 +399,7 @@ export function ScrollFlight3DStage({
         Math.min(dt * (dragRef.current.active ? 12 : 4.2), 1),
       );
 
-      const wp = computeLiveSlotTarget();
+      const wp = computeFlightToProductTarget();
       if (!initialized) {
         stagePos.set(wp.x, wp.y, 0);
         currentScale = wp.scale;
@@ -420,7 +409,7 @@ export function ScrollFlight3DStage({
         currentLift = wp.lift;
         initialized = true;
       } else {
-        const followRate = Math.min(dt * 8.5, 1);
+        const followRate = Math.min(dt * 12, 1);
         targetPos.set(wp.x, wp.y, 0);
         stagePos.lerp(targetPos, followRate);
         currentScale = THREE.MathUtils.lerp(currentScale, wp.scale, followRate);
@@ -454,10 +443,10 @@ export function ScrollFlight3DStage({
         scrollVelocity,
         explodeFactor: currentExplode,
         liftFactor: currentLift,
-        mouseX: smoothMouseX,
-        mouseY: smoothMouseY,
-        dragYaw: dragRef.current.yaw,
-        dragPitch: dragRef.current.pitch,
+        mouseX: smoothMouseX * wp.inputDamp,
+        mouseY: smoothMouseY * wp.inputDamp,
+        dragYaw: dragRef.current.yaw * wp.inputDamp,
+        dragPitch: dragRef.current.pitch * wp.inputDamp,
         opacity: wp.opacity,
       });
 
