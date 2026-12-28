@@ -1,6 +1,18 @@
-import { Link, NavLink } from "react-router-dom";
+import { motion, useReducedMotion } from "motion/react";
+import { Link, NavLink, useLocation } from "react-router-dom";
+
+const HEADER_EASE: [number, number, number, number] = [0.16, 1, 0.3, 1];
+
+const NAV_LINKS = [
+  { to: "/", label: "Trang chủ", end: true },
+  { to: "/menu", label: "Menu", end: false },
+  { to: "/account", label: "Thành viên", end: false },
+];
 
 export function ElixirHeader() {
+  const location = useLocation();
+  const prefersReducedMotion = useReducedMotion() ?? false;
+
   return (
     <header className="sticky top-0 z-30 border-b border-[var(--hairline)] bg-[var(--cream)]/95 backdrop-blur-sm">
       <div className="border-b border-[var(--coral-wash-border)] bg-[var(--coral-wash-bg)] px-4 py-1 text-center text-[11px] font-medium text-[var(--ink)]">
@@ -23,44 +35,40 @@ export function ElixirHeader() {
           </span>
         </Link>
 
-        <nav aria-label="Điều hướng chính" className="flex items-center gap-5 text-sm font-medium">
-          <NavLink
-            to="/"
-            end
-            className={({ isActive }) =>
-              `transition-colors ${
-                isActive
-                  ? "text-[var(--ink)] underline decoration-[var(--coral)] decoration-2 underline-offset-4"
-                  : "text-[var(--slate-muted)] hover:text-[var(--ink)]"
-              }`
-            }
-          >
-            Trang chủ
-          </NavLink>
-          <NavLink
-            to="/menu"
-            className={({ isActive }) =>
-              `transition-colors ${
-                isActive
-                  ? "text-[var(--ink)] underline decoration-[var(--coral)] decoration-2 underline-offset-4"
-                  : "text-[var(--slate-muted)] hover:text-[var(--ink)]"
-              }`
-            }
-          >
-            Menu
-          </NavLink>
-          <NavLink
-            to="/account"
-            className={({ isActive }) =>
-              `transition-colors ${
-                isActive
-                  ? "text-[var(--ink)] underline decoration-[var(--coral)] decoration-2 underline-offset-4"
-                  : "text-[var(--slate-muted)] hover:text-[var(--ink)]"
-              }`
-            }
-          >
-            Thành viên
-          </NavLink>
+        <nav
+          aria-label="Điều hướng chính"
+          className="flex items-center gap-6 text-sm font-medium"
+        >
+          {NAV_LINKS.map((item) => {
+            const isActive = item.end
+              ? location.pathname === item.to
+              : location.pathname === item.to ||
+                location.pathname.startsWith(`${item.to}/`);
+            return (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                end={item.end}
+                className={`relative py-1 transition-colors ${
+                  isActive
+                    ? "text-[var(--ink)]"
+                    : "text-[var(--slate-muted)] hover:text-[var(--ink)]"
+                }`}
+              >
+                {item.label}
+                {isActive && (
+                  <motion.span
+                    layoutId="customer-header-underline"
+                    transition={{
+                      duration: prefersReducedMotion ? 0 : 0.28,
+                      ease: HEADER_EASE,
+                    }}
+                    className="absolute inset-x-0 -bottom-0.5 h-0.5 bg-[var(--coral)]"
+                  />
+                )}
+              </NavLink>
+            );
+          })}
         </nav>
       </div>
     </header>

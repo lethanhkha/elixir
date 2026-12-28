@@ -19,6 +19,7 @@ import {
   UtensilsCrossed,
   Wallet,
 } from "lucide-react";
+import { motion, useReducedMotion } from "motion/react";
 import { Link } from "react-router-dom";
 import { StaffShell } from "./StaffShell";
 
@@ -155,6 +156,7 @@ const HUB_CARDS: HubCard[] = [
 ];
 
 export function StaffHubPage() {
+  const prefersReducedMotion = useReducedMotion() ?? false;
   return (
     <StaffShell title="Trung tâm vận hành">
       {({ me, activeShift }) => {
@@ -165,7 +167,7 @@ export function StaffHubPage() {
 
         return (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {visibleCards.map((card) => {
+            {visibleCards.map((card, idx) => {
               const Icon = card.icon;
               const description =
                 card.dynamicDescription === "shift" && activeShift
@@ -173,21 +175,31 @@ export function StaffHubPage() {
                   : card.description;
 
               return (
-                <Link
+                <motion.div
                   key={card.to}
-                  to={card.to}
-                  className="hairline-card flex flex-col justify-between p-5 transition hover:border-[var(--ink)]"
+                  initial={prefersReducedMotion ? false : { opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{
+                    duration: prefersReducedMotion ? 0 : 0.24,
+                    delay: prefersReducedMotion ? 0 : Math.min(idx * 0.025, 0.18),
+                    ease: [0.16, 1, 0.3, 1],
+                  }}
                 >
-                  <Icon className="h-6 w-6 text-[var(--ink)]" />
-                  <div className="mt-4">
-                    <h2 className="font-display text-lg font-bold">
-                      {card.title}
-                    </h2>
-                    <p className="mt-1 text-xs text-[var(--slate-muted)]">
-                      {description}
-                    </p>
-                  </div>
-                </Link>
+                  <Link
+                    to={card.to}
+                    className="hairline-card group flex h-full flex-col justify-between p-5 transition-all hover:border-[var(--ink)] active:scale-[0.99]"
+                  >
+                    <Icon className="h-6 w-6 text-[var(--ink)] transition-transform duration-200 group-hover:scale-105" />
+                    <div className="mt-4">
+                      <h2 className="font-display text-lg font-bold">
+                        {card.title}
+                      </h2>
+                      <p className="mt-1 text-xs text-[var(--slate-muted)]">
+                        {description}
+                      </p>
+                    </div>
+                  </Link>
+                </motion.div>
               );
             })}
           </div>

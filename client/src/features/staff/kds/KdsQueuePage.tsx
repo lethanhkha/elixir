@@ -5,11 +5,13 @@ import type {
 } from "@elixir/contracts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Ban, RefreshCw, RotateCcw } from "lucide-react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useState } from "react";
 import { staffFetch } from "../../../lib/staffApi";
 import { StaffShell } from "../StaffShell";
 
 export function KdsQueuePage() {
+  const prefersReducedMotion = useReducedMotion() ?? false;
   const queryClient = useQueryClient();
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
@@ -209,6 +211,7 @@ export function KdsQueuePage() {
           <div className="flex items-center justify-between text-xs text-[var(--slate-muted)]">
             <span>Đang hiển thị {items.length} ly chưa giao</span>
             <span className="inline-flex items-center gap-1.5 font-mono">
+              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-600" />
               <RefreshCw className="h-3 w-3" />
               Tự làm mới 2s
             </span>
@@ -220,12 +223,21 @@ export function KdsQueuePage() {
             </div>
           ) : (
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {items.map((item) => (
-                <div
-                  key={item.attemptId}
-                  data-testid={`kds-card-${item.publicCode}-${item.unitOrdinal}`}
-                  className="flex flex-col justify-between border border-[var(--hairline-strong)] bg-[var(--cream-raised)] p-4"
-                >
+              <AnimatePresence initial={false}>
+                {items.map((item) => (
+                  <motion.div
+                    layout={!prefersReducedMotion}
+                    initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 10, scale: 0.98 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.96 }}
+                    transition={{
+                      duration: prefersReducedMotion ? 0 : 0.2,
+                      ease: [0.16, 1, 0.3, 1],
+                    }}
+                    key={item.attemptId}
+                    data-testid={`kds-card-${item.publicCode}-${item.unitOrdinal}`}
+                    className="flex flex-col justify-between border border-[var(--hairline-strong)] bg-[var(--cream-raised)] p-4"
+                  >
                   <div>
                     <div className="flex items-center justify-between border-b border-[var(--hairline)] pb-2">
                       <span className="font-mono text-sm font-bold">
@@ -363,8 +375,9 @@ export function KdsQueuePage() {
                       </button>
                     )}
                   </div>
-                </div>
-              ))}
+                  </motion.div>
+                ))}
+              </AnimatePresence>
             </div>
           )}
         </div>

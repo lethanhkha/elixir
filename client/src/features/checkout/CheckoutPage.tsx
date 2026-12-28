@@ -103,7 +103,7 @@ export function CheckoutPage() {
   return (
     <div className="min-h-screen bg-[var(--cream)] text-[var(--ink)]">
       <header className="sticky top-0 z-30 border-b border-[var(--hairline)] bg-[var(--cream)]/95 backdrop-blur">
-        <div className="mx-auto flex max-w-3xl items-center justify-between px-4 py-3">
+        <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3 sm:px-6">
           <Link
             to="/cart"
             className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider hover:underline"
@@ -117,7 +117,7 @@ export function CheckoutPage() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-3xl space-y-6 px-4 py-8">
+      <main className="mx-auto max-w-5xl space-y-6 px-4 py-8 sm:px-6">
         <div>
           <h1 className="font-display text-2xl font-bold">Xác nhận đặt món</h1>
           <p className="mt-1 text-sm text-[var(--slate-muted)]">

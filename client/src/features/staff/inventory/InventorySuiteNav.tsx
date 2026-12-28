@@ -1,3 +1,4 @@
+import { motion, useReducedMotion } from "motion/react";
 import { Link, useLocation } from "react-router-dom";
 
 const SUITE_LINKS = [
@@ -11,6 +12,7 @@ const SUITE_LINKS = [
 
 export function InventorySuiteNav() {
   const location = useLocation();
+  const prefersReducedMotion = useReducedMotion() ?? false;
   return (
     <nav
       aria-label="Phân hệ kho"
@@ -25,13 +27,23 @@ export function InventorySuiteNav() {
           <Link
             key={item.to}
             to={item.to}
-            className={`border px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider ${
+            className={`relative border px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider transition-colors ${
               active
-                ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--lime)]"
-                : "border-[var(--hairline-strong)] bg-[var(--cream-raised)]"
+                ? "border-[var(--ink)] text-[var(--lime)]"
+                : "border-[var(--hairline-strong)] bg-[var(--cream-raised)] text-[var(--ink)] hover:bg-[var(--stone-tint)]"
             }`}
           >
-            {item.label}
+            {active && (
+              <motion.span
+                layoutId="inventory-subnav-active"
+                transition={{
+                  duration: prefersReducedMotion ? 0 : 0.2,
+                  ease: [0.16, 1, 0.3, 1],
+                }}
+                className="absolute inset-0 bg-[var(--ink)]"
+              />
+            )}
+            <span className="relative z-10">{item.label}</span>
           </Link>
         );
       })}

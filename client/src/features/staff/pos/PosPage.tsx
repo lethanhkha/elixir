@@ -8,6 +8,7 @@ import type {
 import { formatVnd } from "@elixir/domain";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, CheckCircle2, Plus, X } from "lucide-react";
+import { motion, useReducedMotion } from "motion/react";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { ProductImage } from "../../../components/ProductImage";
@@ -17,6 +18,7 @@ import { StaffShell } from "../StaffShell";
 import { usePosTabsStore } from "./posTabsStore";
 
 export function PosPage() {
+  const prefersReducedMotion = useReducedMotion() ?? false;
   const queryClient = useQueryClient();
   const {
     tabs,
@@ -179,12 +181,22 @@ export function PosPage() {
               return (
                 <div
                   key={tab.id}
-                  className={`inline-flex items-center border text-xs font-bold ${
+                  className={`relative inline-flex items-center border text-xs font-bold transition-colors ${
                     isActive
-                      ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--cream)]"
-                      : "border-[var(--hairline-strong)] bg-[var(--cream-raised)] text-[var(--ink)]"
+                      ? "border-[var(--ink)] text-[var(--cream)]"
+                      : "border-[var(--hairline-strong)] bg-[var(--cream-raised)] text-[var(--ink)] hover:bg-[var(--stone-tint)]"
                   }`}
                 >
+                  {isActive && (
+                    <motion.span
+                      layoutId="pos-tab-active"
+                      transition={{
+                        duration: prefersReducedMotion ? 0 : 0.2,
+                        ease: [0.16, 1, 0.3, 1],
+                      }}
+                      className="absolute inset-0 bg-[var(--ink)]"
+                    />
+                  )}
                   <button
                     type="button"
                     data-testid={`pos-tab-${tab.number}`}
@@ -193,7 +205,7 @@ export function PosPage() {
                       setErrorMsg(null);
                       setCashTenderedInput(tab.totalNetVnd ?? "");
                     }}
-                    className="px-3 py-2"
+                    className="relative z-10 px-3 py-2"
                   >
                     Đơn #{tab.number}
                     {statusSuffix}
@@ -202,7 +214,7 @@ export function PosPage() {
                     type="button"
                     aria-label={`Đóng Đơn #${tab.number}`}
                     onClick={() => closeTab(tab.id)}
-                    className="px-2 py-2 opacity-60 hover:opacity-100"
+                    className="relative z-10 px-2 py-2 opacity-60 hover:opacity-100"
                   >
                     <X className="h-3.5 w-3.5" />
                   </button>

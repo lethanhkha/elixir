@@ -62,7 +62,7 @@ export function OrderTrackingPage() {
   return (
     <div className="min-h-screen bg-[var(--cream)] text-[var(--ink)]">
       <header className="sticky top-0 z-30 border-b border-[var(--hairline)] bg-[var(--cream)]/95 backdrop-blur">
-        <div className="mx-auto flex max-w-3xl items-center justify-between px-4 py-3">
+        <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3 sm:px-6">
           <Link
             to="/menu"
             className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider hover:underline"
@@ -71,13 +71,14 @@ export function OrderTrackingPage() {
             <span>Thực đơn</span>
           </Link>
           <span className="inline-flex items-center gap-1.5 font-mono text-xs text-[var(--slate-muted)]">
+            <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-600" />
             <RefreshCw className="h-3 w-3" />
             Tự cập nhật 5s
           </span>
         </div>
       </header>
 
-      <main className="mx-auto max-w-3xl space-y-6 px-4 py-8">
+      <main className="mx-auto max-w-5xl space-y-6 px-4 py-8 sm:px-6">
         <section className="border border-[var(--hairline-strong)] bg-[var(--cream-raised)] p-5">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>

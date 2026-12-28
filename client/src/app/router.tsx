@@ -238,8 +238,21 @@ const TraceExplorerPage = lazy(() =>
 
 function StaffLoadingFallback() {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[var(--cream)] text-sm text-[var(--slate-muted)]">
-      Đang tải khu vực nội bộ...
+    <div className="min-h-screen bg-[var(--cream)]">
+      <div className="h-0.5 w-full overflow-hidden bg-[var(--ink)]/10">
+        <div className="h-full w-1/3 animate-pulse bg-[var(--coral)]" />
+      </div>
+      <div className="mx-auto max-w-[1440px] space-y-5 px-4 py-10 sm:px-6 lg:px-8">
+        <div className="h-8 w-56 animate-pulse bg-[var(--stone-tint)]" />
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="h-28 animate-pulse border border-[var(--hairline)] bg-[var(--stone-tint)]/55" />
+          <div className="h-28 animate-pulse border border-[var(--hairline)] bg-[var(--stone-tint)]/55" />
+          <div className="h-28 animate-pulse border border-[var(--hairline)] bg-[var(--stone-tint)]/55" />
+        </div>
+        <p className="text-xs text-[var(--slate-muted)]">
+          Đang tải khu vực nội bộ...
+        </p>
+      </div>
     </div>
   );
 }

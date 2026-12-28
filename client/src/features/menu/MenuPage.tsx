@@ -126,7 +126,7 @@ export function MenuPage() {
     <div className="min-h-screen bg-[var(--cream)] text-[var(--ink)]">
       <ElixirHeader />
 
-      <main className="mx-auto max-w-4xl px-4 pb-28 pt-6">
+      <main className="mx-auto max-w-[1440px] px-4 pb-28 pt-6 sm:px-6 lg:px-10">
         <div className="border-b border-[var(--hairline)] pb-4">
           <p className="eyebrow">MENU ĐỒ UỐNG</p>
           <h1 className="mt-1 font-display text-3xl font-extrabold">
@@ -243,7 +243,7 @@ export function MenuPage() {
                 </span>
               </div>
 
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 lg:gap-5">
                 {cat.products.map((prod) => {
                   const basePrice = prod.variants[0]?.basePriceVnd ?? 0;
                   return (

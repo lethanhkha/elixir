@@ -8,6 +8,7 @@
     font-family: var(--font-body);
     font-size: 15px;
     line-height: 1.5;
+    scroll-behavior: smooth;
     -webkit-font-smoothing: antialiased;
   }
 
@@ -16,6 +17,29 @@
     background-color: var(--cream);
     color: var(--ink);
     overflow-x: hidden;
+  }
+
+  ::selection {
+    background-color: #1e201d;
+    color: #f6f2e9;
+  }
+
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background-color: rgba(30, 32, 29, 0.22);
+    border-radius: 999px;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background-color: rgba(30, 32, 29, 0.36);
   }
 
   h1, h2, h3, h4, .font-display {

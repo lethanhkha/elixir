@@ -1,9 +1,10 @@
 import type { ShiftSummary, StaffMeResponse } from "@elixir/contracts";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { LogOut } from "lucide-react";
+import { motion, useReducedMotion } from "motion/react";
 import type { ReactNode } from "react";
 import { useEffect } from "react";
-import { Link, NavLink, Navigate, useNavigate } from "react-router-dom";
+import { Link, NavLink, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { apiFetch, setCsrfToken } from "../../lib/api";
 import { fetchStaffMe, staffFetch } from "../../lib/staffApi";
 
@@ -124,6 +125,8 @@ const ALL_NAV_ITEMS: NavDef[] = [
 
 export function StaffShell({ title, allowedRoles, children }: StaffShellProps) {
   const navigate = useNavigate();
+  const location = useLocation();
+  const prefersReducedMotion = useReducedMotion() ?? false;
   const queryClient = useQueryClient();
 
   const meQuery = useQuery({
@@ -182,7 +185,7 @@ export function StaffShell({ title, allowedRoles, children }: StaffShellProps) {
   return (
     <div className="min-h-screen bg-[var(--cream)] text-[var(--ink)]">
       <header className="sticky top-0 z-30 border-b border-[var(--hairline-strong)] bg-[var(--ink)] text-[var(--cream)]">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-2.5">
+        <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-3 px-4 py-2.5 sm:px-6 lg:px-8">
           <div className="flex flex-wrap items-center gap-4">
             <Link
               to="/staff"
@@ -191,22 +194,36 @@ export function StaffShell({ title, allowedRoles, children }: StaffShellProps) {
               ELIXIR <span className="text-[var(--lime)]">OPS</span>
             </Link>
             <nav className="flex flex-wrap items-center gap-1">
-              {navItems.map((item) => (
-                <NavLink
-                  key={item.to}
-                  to={item.to}
-                  end={item.end}
-                  className={({ isActive }) =>
-                    `px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider transition ${
+              {navItems.map((item) => {
+                const isActive = item.end
+                  ? location.pathname === item.to
+                  : location.pathname === item.to ||
+                    location.pathname.startsWith(`${item.to}/`);
+                return (
+                  <NavLink
+                    key={item.to}
+                    to={item.to}
+                    end={item.end}
+                    className={`relative px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider transition-colors ${
                       isActive
-                        ? "bg-[var(--lime)] text-[var(--ink)]"
+                        ? "text-[var(--ink)]"
                         : "text-[var(--cream)]/80 hover:bg-[var(--cream)]/10"
-                    }`
-                  }
-                >
-                  {item.label}
-                </NavLink>
-              ))}
+                    }`}
+                  >
+                    {isActive && (
+                      <motion.span
+                        layoutId="staff-nav-active"
+                        transition={{
+                          duration: prefersReducedMotion ? 0 : 0.2,
+                          ease: [0.16, 1, 0.3, 1],
+                        }}
+                        className="absolute inset-0 bg-[var(--lime)]"
+                      />
+                    )}
+                    <span className="relative z-10">{item.label}</span>
+                  </NavLink>
+                );
+              })}
             </nav>
           </div>
 
@@ -243,7 +260,7 @@ export function StaffShell({ title, allowedRoles, children }: StaffShellProps) {
         </div>
       </header>
 
-      <main className="mx-auto max-w-7xl px-4 py-6">
+      <main className="mx-auto max-w-[1440px] px-4 py-6 sm:px-6 lg:px-8">
         <div className="mb-5 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--hairline)] pb-3">
           <h1 className="font-display text-xl font-bold">{title}</h1>
           <span className="font-mono text-xs text-[var(--slate-muted)]">
@@ -251,7 +268,17 @@ export function StaffShell({ title, allowedRoles, children }: StaffShellProps) {
           </span>
         </div>
 
-        {children({ me, activeShift })}
+        <motion.div
+          key={location.pathname}
+          initial={prefersReducedMotion ? false : { opacity: 0, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{
+            duration: prefersReducedMotion ? 0 : 0.18,
+            ease: [0.16, 1, 0.3, 1],
+          }}
+        >
+          {children({ me, activeShift })}
+        </motion.div>
       </main>
     </div>
   );

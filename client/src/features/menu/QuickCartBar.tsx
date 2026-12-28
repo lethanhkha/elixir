@@ -1,8 +1,11 @@
 import { formatVnd } from "@elixir/domain";
 import { ShoppingBag, Trash2 } from "lucide-react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import type { CartItem } from "./cartStore";
+
+const BAR_EASE: [number, number, number, number] = [0.16, 1, 0.3, 1];
 
 interface QuickCartBarProps {
   items: CartItem[];
@@ -20,18 +23,22 @@ export function QuickCartBar({
   onClear,
 }: QuickCartBarProps) {
   const [expanded, setExpanded] = useState(false);
-
-  if (totalCount === 0) {
-    return null;
-  }
+  const prefersReducedMotion = useReducedMotion() ?? false;
 
   return (
-    <div
-      data-testid="quick-cart-bar"
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-[var(--hairline-strong)] bg-[var(--ink)] text-[var(--cream)]"
-    >
-      {expanded && (
-        <div className="mx-auto max-h-72 max-w-4xl overflow-y-auto border-b border-[var(--cream)]/15 px-4 py-3">
+    <AnimatePresence>
+      {totalCount > 0 && (
+        <motion.div
+          key="quick-cart-bar"
+          data-testid="quick-cart-bar"
+          initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 24 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 24 }}
+          transition={{ duration: prefersReducedMotion ? 0 : 0.24, ease: BAR_EASE }}
+          className="fixed inset-x-0 bottom-0 z-40 border-t border-[var(--hairline-strong)] bg-[var(--ink)] text-[var(--cream)]"
+        >
+          {expanded && (
+            <div className="mx-auto max-h-72 max-w-[1440px] overflow-y-auto border-b border-[var(--cream)]/15 px-4 py-3 sm:px-6 lg:px-10">
           <div className="mb-2 flex items-center justify-between">
             <span className="text-xs font-semibold uppercase tracking-wider text-[var(--cream)]/75">
               Giỏ hàng tạm ({totalCount} ly)
@@ -89,7 +96,7 @@ export function QuickCartBar({
         </div>
       )}
 
-      <div className="mx-auto flex max-w-4xl items-center justify-between gap-3 px-4 py-3">
+      <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-10">
         <button
           type="button"
           onClick={() => setExpanded((e) => !e)}
@@ -116,12 +123,14 @@ export function QuickCartBar({
           </button>
           <Link
             to="/cart"
-            className="bg-[var(--lime)] px-4 py-2 text-xs font-bold uppercase tracking-wider text-[var(--ink)]"
+            className="bg-[var(--lime)] px-4 py-2 text-xs font-bold uppercase tracking-wider text-[var(--ink)] transition-transform active:scale-[0.98]"
           >
             Đặt món →
           </Link>
         </div>
       </div>
-    </div>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 }
