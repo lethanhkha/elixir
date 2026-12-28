@@ -1,34 +1,27 @@
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
-import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { buildPhotorealCup } from "./three/buildPhotorealCup";
+import { createStudioSoftboxEnvironment } from "./three/studioEnvironment";
 
 export interface ScrollFlight3DStageProps {
   flavorColor: string;
   flavorName: string;
   toneId?: string;
   flightEnabled?: boolean;
+  onActiveChapterChange?: (chapter: number) => void;
 }
 
-const ANCHOR_NAMES = [
-  "hero",
-  "chapter-1",
-  "chapter-2",
-  "chapter-3",
-  "shelves",
-  "finale",
-] as const;
+const SLOT_NAMES = ["hero", "story", "shelves", "finale"] as const;
+type SlotName = (typeof SLOT_NAMES)[number];
 
-interface Waypoint {
-  scrollY: number;
-  x: number;
-  y: number;
-  scale: number;
-  tiltZ: number;
-  pitchX: number;
-  explode: number;
-  lift: number;
-  opacity: number;
+interface SlotSample {
+  name: SlotName;
+  cx: number;
+  cy: number;
+  h: number;
+  w: number;
+  distFromCenter: number;
+  visible: boolean;
 }
 
 function screenToWorld(
@@ -58,15 +51,37 @@ function smoothstep(t: number): number {
   return x * x * (3 - 2 * x);
 }
 
+/**
+ * Computes world-space scale so a ~2.4-unit tall 3D cup fits neatly inside
+ * a DOM pedestal box of pixel height `rectHeight` without ever spilling over text.
+ */
+function computeFitScale(
+  rectHeight: number,
+  rectWidth: number,
+  vh: number,
+  camera: THREE.PerspectiveCamera,
+): number {
+  const fovRad = (camera.fov * Math.PI) / 180;
+  const worldViewportH = 2 * Math.tan(fovRad / 2) * camera.position.z;
+  const slotWorldH = (rectHeight / vh) * worldViewportH;
+  const slotWorldW = (rectWidth / vh) * worldViewportH;
+  const byHeight = (slotWorldH * 0.64) / 2.45;
+  const byWidth = (slotWorldW * 0.56) / 2.2;
+  return THREE.MathUtils.clamp(Math.min(byHeight, byWidth), 0.58, 1.32);
+}
+
 export function ScrollFlight3DStage({
   flavorColor,
   flavorName,
   toneId,
   flightEnabled = true,
+  onActiveChapterChange,
 }: ScrollFlight3DStageProps) {
   const canvasHostRef = useRef<HTMLDivElement | null>(null);
   const cupCtrlRef = useRef<ReturnType<typeof buildPhotorealCup> | null>(null);
   const prevFlavorRef = useRef({ color: flavorColor, tone: toneId });
+  const chapterCbRef = useRef(onActiveChapterChange);
+  const lastChapterRef = useRef(1);
   const dragRef = useRef({
     active: false,
     startX: 0,
@@ -77,6 +92,10 @@ export function ScrollFlight3DStage({
     targetPitch: 0,
   });
   const [webglFailed, setWebglFailed] = useState(false);
+
+  useEffect(() => {
+    chapterCbRef.current = onActiveChapterChange;
+  }, [onActiveChapterChange]);
 
   // Trigger smooth whip-spin flavor morph when active flavor/hover changes
   useEffect(() => {
@@ -111,27 +130,24 @@ export function ScrollFlight3DStage({
 
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 80);
-    camera.position.set(0, 0.18, 9.2);
+    camera.position.set(0, 0.15, 9.2);
 
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.08;
+    renderer.toneMappingExposure = 1.12;
     renderer.setClearColor(0x000000, 0);
     host.appendChild(renderer.domElement);
 
-    // Studio IBL reflections without external HDR files
-    const pmrem = new THREE.PMREMGenerator(renderer);
-    const roomEnv = new RoomEnvironment();
-    const envTarget = pmrem.fromScene(roomEnv, 0.04);
-    scene.environment = envTarget.texture;
-    roomEnv.dispose();
+    // Custom virtual commercial studio softboxes for crisp vertical glass reflections
+    const studioEnv = createStudioSoftboxEnvironment(renderer);
+    scene.environment = studioEnv.texture;
 
-    // Warm editorial studio lighting
-    const ambient = new THREE.AmbientLight(0xfffcf4, 0.9);
-    const keyLight = new THREE.DirectionalLight(0xffffff, 2.2);
-    keyLight.position.set(4.5, 6.5, 5.5);
-    const rimLight = new THREE.DirectionalLight(0xd8e84f, 0.9);
-    rimLight.position.set(-4.5, 2.5, -3.5);
-    const fillLight = new THREE.DirectionalLight(0xffe7d0, 0.75);
+    // Directional key/rim accents complementing softbox IBL
+    const ambient = new THREE.AmbientLight(0xfffcf4, 0.55);
+    const keyLight = new THREE.DirectionalLight(0xffffff, 2.0);
+    keyLight.position.set(4.5, 6.0, 5.2);
+    const rimLight = new THREE.DirectionalLight(0xfff0d4, 1.35);
+    rimLight.position.set(-4.8, 2.6, -4.0);
+    const fillLight = new THREE.DirectionalLight(0xffe7d0, 0.65);
     fillLight.position.set(0.5, -3.5, 4.0);
     scene.add(ambient, keyLight, rimLight, fillLight);
 
@@ -143,10 +159,11 @@ export function ScrollFlight3DStage({
     const stagePos = new THREE.Vector3(0, 0, 0);
     const targetPos = new THREE.Vector3(0, 0, 0);
     let currentScale = 1.0;
-    let currentTiltZ = -0.15;
+    let currentTiltZ = -0.14;
     let currentPitchX = 0.04;
-    let currentExplode = 0.05;
+    let currentExplode = 0.04;
     let currentLift = 0;
+    let initialized = false;
 
     let vw = window.innerWidth || 1280;
     let vh = window.innerHeight || 720;
@@ -162,196 +179,158 @@ export function ScrollFlight3DStage({
       if (isDesktopFlight) {
         renderer.setSize(vw, vh);
         camera.aspect = vw / vh;
-        camera.position.set(0, 0.18, 9.2);
+        camera.position.set(0, 0.15, 9.2);
       } else {
         const w = host.clientWidth || Math.min(vw - 32, 360);
         const h = host.clientHeight || 340;
         renderer.setSize(w, h);
         camera.aspect = w / h;
-        camera.position.set(0, 0.25, 6.2);
+        camera.position.set(0, 0.2, 6.2);
       }
       camera.updateProjectionMatrix();
     };
     resize();
 
-    const readAnchorCenters = () => {
-      const result: Record<string, { x: number; y: number; found: boolean }> = {};
-      for (const name of ANCHOR_NAMES) {
-        const el = document.querySelector<HTMLElement>(
-          `[data-cup-anchor="${name}"]`,
-        );
-        if (el) {
-          const r = el.getBoundingClientRect();
-          result[name] = {
-            x: r.left + r.width / 2,
-            y: r.top + r.height / 2,
-            found: true,
-          };
-        } else {
-          result[name] = { x: vw * 0.72, y: vh * 0.5, found: false };
+    const detectActiveChapter = (): number => {
+      const chapters = document.querySelectorAll<HTMLElement>(
+        "[data-story-chapter]",
+      );
+      let best = 1;
+      let bestDist = Infinity;
+      const center = vh * 0.48;
+      chapters.forEach((el) => {
+        const r = el.getBoundingClientRect();
+        const mid = r.top + r.height / 2;
+        const dist = Math.abs(mid - center);
+        if (dist < bestDist) {
+          bestDist = dist;
+          best = Number(el.dataset.storyChapter ?? "1") || 1;
         }
-      }
-      return result;
+      });
+      return best;
     };
 
-    const computeScrollTarget = (): Waypoint => {
+    const computeLiveSlotTarget = () => {
       if (!isDesktopFlight) {
         return {
-          scrollY: 0,
           x: 0,
-          y: 0.08,
-          scale: 1.08,
-          tiltZ: -0.1,
+          y: 0.06,
+          scale: 1.04,
+          tiltZ: -0.09,
           pitchX: 0.05,
-          explode: 0.06,
+          explode: 0.05,
           lift: 0,
           opacity: 1,
         };
       }
 
-      const anchors = readAnchorCenters();
-      const sy = window.scrollY;
-
-      const world = (name: string) =>
-        screenToWorld(anchors[name]!.x, anchors[name]!.y, vw, vh, camera);
-
-      const heroEl = document.querySelector<HTMLElement>('[data-cup-anchor="hero"]');
-      const ch1El = document.querySelector<HTMLElement>('[data-cup-anchor="chapter-1"]');
-      const ch2El = document.querySelector<HTMLElement>('[data-cup-anchor="chapter-2"]');
-      const ch3El = document.querySelector<HTMLElement>('[data-cup-anchor="chapter-3"]');
-      const shEl = document.querySelector<HTMLElement>('[data-cup-anchor="shelves"]');
-      const fnEl = document.querySelector<HTMLElement>('[data-cup-anchor="finale"]');
-
-      const centerAt = (el: HTMLElement | null, fallbackDocY: number) => {
-        if (!el) return fallbackDocY;
+      const samples: SlotSample[] = [];
+      const viewCenter = vh * 0.5;
+      for (const name of SLOT_NAMES) {
+        const el = document.querySelector<HTMLElement>(
+          `[data-cup-slot="${name}"]`,
+        );
+        if (!el) continue;
         const r = el.getBoundingClientRect();
-        return r.top + sy + r.height / 2;
-      };
+        if (r.width < 10 || r.height < 10) continue;
+        const cy = r.top + r.height / 2;
+        const visible = r.bottom > 40 && r.top < vh - 40;
+        samples.push({
+          name,
+          cx: r.left + r.width / 2,
+          cy,
+          w: r.width,
+          h: r.height,
+          distFromCenter: Math.abs(cy - viewCenter),
+          visible,
+        });
+      }
 
-      const yHero = centerAt(heroEl, vh * 0.42) - vh * 0.45;
-      const yCh1 = centerAt(ch1El, vh * 1.1) - vh * 0.5;
-      const yCh2 = centerAt(ch2El, vh * 1.7) - vh * 0.5;
-      const yCh3 = centerAt(ch3El, vh * 2.3) - vh * 0.5;
-      const ySh = centerAt(shEl, vh * 3.0) - vh * 0.45;
-      const yFn = centerAt(fnEl, vh * 3.7) - vh * 0.55;
-
-      const wHero = world("hero");
-      const wCh1 = world("chapter-1");
-      const wCh2 = world("chapter-2");
-      const wCh3 = world("chapter-3");
-      const wSh = world("shelves");
-      const wFn = world("finale");
-
-      // Keep waypoints sorted monotonically by scroll position
-      const keys: Waypoint[] = [
-        {
-          scrollY: Math.max(0, yHero),
-          x: wHero.x,
-          y: wHero.y,
-          scale: 1.24,
-          tiltZ: -0.17,
+      if (samples.length === 0) {
+        return {
+          x: 0,
+          y: 0,
+          scale: 0.9,
+          tiltZ: 0,
           pitchX: 0.04,
           explode: 0.04,
           lift: 0,
-          opacity: 1,
-        },
-        {
-          scrollY: Math.max(100, yCh1),
-          x: wCh1.x,
-          y: wCh1.y,
-          scale: 1.05,
-          tiltZ: 0.22,
-          pitchX: 0.1,
-          explode: 0.95,
-          lift: 1,
-          opacity: 1,
-        },
-        {
-          scrollY: Math.max(200, yCh2),
-          x: wCh2.x,
-          y: wCh2.y,
-          scale: 1.08,
-          tiltZ: -0.16,
-          pitchX: 0.34,
-          explode: 0.52,
-          lift: 1,
-          opacity: 1,
-        },
-        {
-          scrollY: Math.max(300, yCh3),
-          x: wCh3.x,
-          y: wCh3.y,
-          scale: 1.02,
-          tiltZ: 0.08,
-          pitchX: 0.08,
-          explode: 0.14,
-          lift: 1,
-          opacity: 1,
-        },
-        {
-          scrollY: Math.max(400, ySh),
-          x: wSh.x,
-          y: wSh.y,
-          scale: 0.78,
-          tiltZ: -0.09,
-          pitchX: 0.04,
-          explode: 0.06,
-          lift: 1,
-          opacity: 0.98,
-        },
-        {
-          scrollY: Math.max(500, yFn),
-          x: wFn.x,
-          y: wFn.y,
-          scale: 0.92,
-          tiltZ: 0.14,
-          pitchX: 0.02,
-          explode: 0.18,
-          lift: 1,
-          opacity: 0.92,
-        },
-        {
-          scrollY: Math.max(600, yFn + vh * 0.55),
-          x: wFn.x,
-          y: wFn.y + 0.6,
-          scale: 0.76,
-          tiltZ: 0.18,
-          pitchX: 0.0,
-          explode: 0.3,
-          lift: 1,
           opacity: 0,
-        },
-      ];
-
-      if (sy <= keys[0]!.scrollY) return keys[0]!;
-      const last = keys[keys.length - 1]!;
-      if (sy >= last.scrollY) return last;
-
-      for (let i = 0; i < keys.length - 1; i++) {
-        const a = keys[i]!;
-        const b = keys[i + 1]!;
-        if (sy >= a.scrollY && sy <= b.scrollY) {
-          const span = Math.max(1, b.scrollY - a.scrollY);
-          const t = smoothstep((sy - a.scrollY) / span);
-          // Graceful S-curve lateral arc between anchors
-          const arcX = Math.sin(t * Math.PI) * (i % 2 === 0 ? 0.35 : -0.35);
-          return {
-            scrollY: sy,
-            x: THREE.MathUtils.lerp(a.x, b.x, t) + arcX,
-            y: THREE.MathUtils.lerp(a.y, b.y, t),
-            scale: THREE.MathUtils.lerp(a.scale, b.scale, t),
-            tiltZ: THREE.MathUtils.lerp(a.tiltZ, b.tiltZ, t),
-            pitchX: THREE.MathUtils.lerp(a.pitchX, b.pitchX, t),
-            explode: THREE.MathUtils.lerp(a.explode, b.explode, t),
-            lift: THREE.MathUtils.lerp(a.lift, b.lift, t),
-            opacity: THREE.MathUtils.lerp(a.opacity, b.opacity, t),
-          };
-        }
+        };
       }
-      return keys[0]!;
+
+      // Pick the slot whose center is closest to the viewport center
+      // (sticky pedestals stay cleanly near viewport center while active!)
+      const active = samples.reduce((best, cur) =>
+        cur.distFromCenter < best.distFromCenter ? cur : best,
+      );
+
+      // Compute exact world position & pixel-locked scale matching the pedestal box
+      const worldCenter = screenToWorld(active.cx, active.cy, vw, vh, camera);
+      const fitScale = computeFitScale(active.h, active.w, vh, camera);
+
+      let tiltZ = -0.14;
+      let pitchX = 0.04;
+      let explode = 0.04;
+      let lift = 0;
+      let opacity = 1;
+
+      if (active.name === "hero") {
+        tiltZ = -0.14;
+        pitchX = 0.04;
+        explode = 0.04;
+        lift = 0;
+      } else if (active.name === "story") {
+        const ch = detectActiveChapter();
+        if (ch !== lastChapterRef.current) {
+          lastChapterRef.current = ch;
+          chapterCbRef.current?.(ch);
+        }
+        lift = 1;
+        if (ch === 1) {
+          tiltZ = 0.14;
+          pitchX = 0.08;
+          explode = 0.72;
+        } else if (ch === 2) {
+          tiltZ = -0.1;
+          pitchX = 0.28;
+          explode = 0.34;
+        } else {
+          tiltZ = 0.06;
+          pitchX = 0.06;
+          explode = 0.08;
+        }
+      } else if (active.name === "shelves") {
+        tiltZ = -0.08;
+        pitchX = 0.04;
+        explode = 0.05;
+        lift = 1;
+      } else if (active.name === "finale") {
+        tiltZ = 0.1;
+        pitchX = 0.02;
+        explode = 0.14;
+        lift = 1;
+        // Fade cleanly only if finale pedestal is scrolling out past top
+        const outT = clamp01((active.cy + active.h * 0.4) / (vh * 0.55));
+        opacity = smoothstep(outT);
+      }
+
+      if (!active.visible) {
+        opacity = 0;
+      }
+
+      return {
+        x: worldCenter.x,
+        y: worldCenter.y,
+        scale: fitScale,
+        tiltZ,
+        pitchX,
+        explode,
+        lift,
+        opacity,
+      };
     };
 
-    // Pointer parallax & drag-to-spin on hero anchor
     let mouseX = 0;
     let mouseY = 0;
     let smoothMouseX = 0;
@@ -366,7 +345,11 @@ export function ScrollFlight3DStage({
         const dx = e.clientX - dragRef.current.startX;
         const dy = e.clientY - dragRef.current.startY;
         dragRef.current.targetYaw = dx * 0.014;
-        dragRef.current.targetPitch = THREE.MathUtils.clamp(dy * 0.006, -0.35, 0.35);
+        dragRef.current.targetPitch = THREE.MathUtils.clamp(
+          dy * 0.006,
+          -0.35,
+          0.35,
+        );
       }
     };
 
@@ -378,7 +361,9 @@ export function ScrollFlight3DStage({
       }
     };
 
-    const heroAnchor = document.querySelector<HTMLElement>('[data-cup-anchor="hero"]');
+    const heroSlot = document.querySelector<HTMLElement>(
+      '[data-cup-slot="hero"]',
+    );
     const onHeroDown = (e: PointerEvent) => {
       dragRef.current.active = true;
       dragRef.current.startX = e.clientX;
@@ -388,7 +373,7 @@ export function ScrollFlight3DStage({
     window.addEventListener("pointermove", onPointerMove, { passive: true });
     window.addEventListener("pointerup", onPointerUp, { passive: true });
     window.addEventListener("resize", resize);
-    heroAnchor?.addEventListener("pointerdown", onHeroDown);
+    heroSlot?.addEventListener("pointerdown", onHeroDown);
 
     const onContextLost = (e: Event) => {
       e.preventDefault();
@@ -411,8 +396,16 @@ export function ScrollFlight3DStage({
       );
       lastScrollY = curScrollY;
 
-      smoothMouseX = THREE.MathUtils.lerp(smoothMouseX, mouseX, Math.min(dt * 4, 1));
-      smoothMouseY = THREE.MathUtils.lerp(smoothMouseY, mouseY, Math.min(dt * 4, 1));
+      smoothMouseX = THREE.MathUtils.lerp(
+        smoothMouseX,
+        mouseX,
+        Math.min(dt * 4, 1),
+      );
+      smoothMouseY = THREE.MathUtils.lerp(
+        smoothMouseY,
+        mouseY,
+        Math.min(dt * 4, 1),
+      );
       dragRef.current.yaw = THREE.MathUtils.lerp(
         dragRef.current.yaw,
         dragRef.current.targetYaw,
@@ -424,22 +417,44 @@ export function ScrollFlight3DStage({
         Math.min(dt * (dragRef.current.active ? 12 : 4.2), 1),
       );
 
-      const wp = computeScrollTarget();
-      const followRate = Math.min(dt * 7.5, 1);
-      targetPos.set(wp.x, wp.y, 0);
-      stagePos.lerp(targetPos, followRate);
-      currentScale = THREE.MathUtils.lerp(currentScale, wp.scale, followRate);
-      currentTiltZ = THREE.MathUtils.lerp(currentTiltZ, wp.tiltZ, followRate);
-      currentPitchX = THREE.MathUtils.lerp(currentPitchX, wp.pitchX, followRate);
-      currentExplode = THREE.MathUtils.lerp(currentExplode, wp.explode, followRate);
-      currentLift = THREE.MathUtils.lerp(currentLift, wp.lift, followRate);
+      const wp = computeLiveSlotTarget();
+      if (!initialized) {
+        stagePos.set(wp.x, wp.y, 0);
+        currentScale = wp.scale;
+        currentTiltZ = wp.tiltZ;
+        currentPitchX = wp.pitchX;
+        currentExplode = wp.explode;
+        currentLift = wp.lift;
+        initialized = true;
+      } else {
+        const followRate = Math.min(dt * 8.5, 1);
+        targetPos.set(wp.x, wp.y, 0);
+        stagePos.lerp(targetPos, followRate);
+        currentScale = THREE.MathUtils.lerp(currentScale, wp.scale, followRate);
+        currentTiltZ = THREE.MathUtils.lerp(currentTiltZ, wp.tiltZ, followRate);
+        currentPitchX = THREE.MathUtils.lerp(
+          currentPitchX,
+          wp.pitchX,
+          followRate,
+        );
+        currentExplode = THREE.MathUtils.lerp(
+          currentExplode,
+          wp.explode,
+          followRate,
+        );
+        currentLift = THREE.MathUtils.lerp(currentLift, wp.lift, followRate);
+      }
 
       cup.root.position.copy(stagePos);
       cup.root.scale.setScalar(currentScale);
       cup.root.rotation.z = currentTiltZ;
       cup.root.rotation.x = currentPitchX;
 
-      cup.shadowMesh.position.set(stagePos.x, stagePos.y - 1.38 * currentScale, -0.4);
+      cup.shadowMesh.position.set(
+        stagePos.x,
+        stagePos.y - 1.38 * currentScale,
+        -0.4,
+      );
       cup.shadowMesh.scale.setScalar(currentScale);
 
       cup.update(dt, {
@@ -484,12 +499,11 @@ export function ScrollFlight3DStage({
       window.removeEventListener("pointermove", onPointerMove);
       window.removeEventListener("pointerup", onPointerUp);
       window.removeEventListener("resize", resize);
-      heroAnchor?.removeEventListener("pointerdown", onHeroDown);
+      heroSlot?.removeEventListener("pointerdown", onHeroDown);
       renderer.domElement.removeEventListener("webglcontextlost", onContextLost);
       cup.dispose();
       cupCtrlRef.current = null;
-      envTarget.dispose();
-      pmrem.dispose();
+      studioEnv.dispose();
       renderer.dispose();
       if (renderer.domElement.parentNode === host) {
         host.removeChild(renderer.domElement);
