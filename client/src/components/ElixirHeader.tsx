@@ -61,18 +61,6 @@ export function ElixirHeader() {
           >
             Thành viên
           </NavLink>
-          <NavLink
-            to="/staff/login"
-            className={({ isActive }) =>
-              `border border-[var(--hairline)] px-2.5 py-1 text-xs uppercase tracking-wider transition-colors ${
-                isActive
-                  ? "bg-[var(--ink)] text-[var(--cream)]"
-                  : "text-[var(--ink)] hover:bg-[var(--stone-tint)]"
-              }`
-            }
-          >
-            Nội bộ
-          </NavLink>
         </nav>
       </div>
     </header>
