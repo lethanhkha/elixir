@@ -130,7 +130,7 @@ export function PaymentStatusPage() {
                 <span>
                   {mockPayMutation.isPending
                     ? "Đang khởi tạo cổng thanh toán..."
-                    : "Thanh toán trực tuyến (MOCK Demo)"}
+                    : "Thanh toán trực tuyến (VNPAY / QR)"}
                 </span>
               </button>
 

@@ -6,6 +6,7 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Suspense, lazy, useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { ElixirHeader } from "../../components/ElixirHeader";
+import { ProductImage } from "../../components/ProductImage";
 import { apiFetch } from "../../lib/api";
 
 const FlavorBurst3DCanvas = lazy(() =>
@@ -350,9 +351,14 @@ export function HomePage() {
                         <Link
                           key={prod.id}
                           to={`/menu#${cat.code}`}
-                          className="hairline-card flex items-start justify-between gap-4 p-4 text-[var(--ink)] no-underline transition-colors hover:bg-[var(--stone-tint)]/45"
+                          className="hairline-card flex items-center justify-between gap-4 p-4 text-[var(--ink)] no-underline transition-colors hover:bg-[var(--stone-tint)]/45"
                         >
-                          <div className="min-w-0">
+                          <ProductImage
+                            imageKey={prod.imageKey}
+                            name={prod.name}
+                            className="h-20 w-20 shrink-0 border border-[var(--hairline)]"
+                          />
+                          <div className="min-w-0 flex-1">
                             <div className="flex items-center gap-2">
                               <h4 className="font-display text-base font-bold">
                                 {prod.name}

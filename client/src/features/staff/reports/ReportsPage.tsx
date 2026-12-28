@@ -182,7 +182,7 @@ function ReportsContent() {
           </div>
           <div className="border border-[var(--hairline)] p-3">
             <p className="text-xs text-[var(--slate-muted)]">
-              Trực tuyến (MOCK Demo)
+              Trực tuyến (VNPAY / QR)
             </p>
             <p className="font-mono font-bold tabular-nums">
               {fmtVndStr(sales.capturedMockVnd)}

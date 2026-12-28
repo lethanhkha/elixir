@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Search, SlidersHorizontal, X } from "lucide-react";
 import { useMemo, useState } from "react";
 import { ElixirHeader } from "../../components/ElixirHeader";
+import { ProductImage } from "../../components/ProductImage";
 import { apiFetch } from "../../lib/api";
 import { DrinkCustomizerSheet } from "./DrinkCustomizerSheet";
 import { QuickCartBar } from "./QuickCartBar";
@@ -50,6 +51,7 @@ export function MenuPage() {
       productId: product.id,
       productCode: product.code,
       productName: product.name,
+      imageKey: product.imageKey,
       variantId: firstVariant.id,
       variantLabel: firstVariant.label,
       selectedOptions: [],
@@ -165,6 +167,11 @@ export function MenuPage() {
                       }`}
                     >
                       <div>
+                        <ProductImage
+                          imageKey={prod.imageKey}
+                          name={prod.name}
+                          className="mb-3 aspect-[4/3] w-full border border-[var(--hairline)]"
+                        />
                         <div className="flex items-start justify-between gap-3">
                           <h3 className="font-display text-base font-bold">
                             {prod.name}

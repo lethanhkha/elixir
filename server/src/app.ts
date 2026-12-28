@@ -15,6 +15,10 @@ import type { AppVariables } from "./modules/identity/middleware.js";
 import { createIdentityRoutes } from "./modules/identity/routes.js";
 import { createInventoryRoutes } from "./modules/inventory/routes.js";
 import {
+  createPublicMediaRoutes,
+  createStaffMediaRoutes,
+} from "./modules/media/routes.js";
+import {
   createMockPaymentWebhookRoutes,
   createMyOrdersRoutes,
   createOrderRoutes,
@@ -159,6 +163,14 @@ export function createApp(opts: CreateAppOptions) {
   );
 
   app.route("/api/v1/catalog", createCatalogRoutes(opts.db));
+  app.route(
+    "/api/v1/staff/media",
+    createStaffMediaRoutes({
+      db: opts.db,
+      sessionCookieName: opts.sessionCookieName,
+    }),
+  );
+  app.route("/media", createPublicMediaRoutes());
   app.route(
     "/api/v1/session",
     createSessionRoutes({ db: opts.db, isProduction: opts.isProduction }),

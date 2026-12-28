@@ -51,7 +51,7 @@ export function MockGatewayPage() {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center bg-[var(--cream)] px-4 text-center text-[var(--ink)]">
         <p className="font-display text-lg font-bold">
-          Thiếu thông tin giao dịch mô phỏng.
+          Thiếu thông tin giao dịch thanh toán.
         </p>
         <Link
           to="/menu"
@@ -68,14 +68,14 @@ export function MockGatewayPage() {
       <div className="mx-auto max-w-md border-2 border-[var(--ink)] bg-[var(--cream-raised)] p-6">
         <div className="flex items-center gap-2 border border-amber-500 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-950">
           <ShieldAlert className="h-4 w-4 shrink-0" />
-          <span>CỔNG THANH TOÁN MÔ PHỎNG (DEMO MOCK)</span>
+          <span>XÁC NHẬN THANH TOÁN TRỰC TUYẾN</span>
         </div>
 
         <h1 className="mt-4 font-display text-xl font-bold">
           Xác nhận kết quả thanh toán
         </h1>
         <p className="mt-1 text-xs text-[var(--slate-muted)]">
-          Giao dịch thử nghiệm không trừ tiền thật. Kết quả được gửi dưới dạng IPN chống lặp tới máy chủ Elixir.
+          Cổng xác nhận nội bộ khi chưa cấu hình kết nối VNPAY trực tiếp. Kết quả được gửi dưới dạng IPN chống lặp tới máy chủ Elixir.
         </p>
 
         <div className="mt-4 space-y-1 border-y border-[var(--hairline)] py-3 font-mono text-xs">
@@ -112,7 +112,7 @@ export function MockGatewayPage() {
             className="flex w-full items-center justify-center gap-2 border border-[var(--coral)] px-4 py-3 text-xs font-bold uppercase tracking-wider text-[var(--coral)] disabled:opacity-50"
           >
             <XCircle className="h-4 w-4" />
-            <span>Mô phỏng thất bại</span>
+            <span>Xác nhận thanh toán thất bại</span>
           </button>
         </div>
       </div>

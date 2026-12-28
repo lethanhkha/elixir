@@ -2,6 +2,7 @@ import type { PublicProduct } from "@elixir/contracts";
 import { calculateUnitPriceVnd, formatVnd } from "@elixir/domain";
 import { X } from "lucide-react";
 import { useMemo, useState } from "react";
+import { ProductImage } from "../../components/ProductImage";
 import type { CartItem } from "./cartStore";
 
 interface DrinkCustomizerSheetProps {
@@ -81,6 +82,7 @@ export function DrinkCustomizerSheet({
       productId: product.id,
       productCode: product.code,
       productName: product.name,
+      imageKey: product.imageKey,
       variantId: activeVariant.id,
       variantLabel: activeVariant.label,
       selectedOptions,
@@ -98,6 +100,11 @@ export function DrinkCustomizerSheet({
       aria-labelledby="customizer-title"
     >
       <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto border border-[var(--hairline-strong)] bg-[var(--cream)] p-5 sm:p-6">
+        <ProductImage
+          imageKey={product.imageKey}
+          name={product.name}
+          className="mb-4 h-40 w-full border border-[var(--hairline)]"
+        />
         <div className="flex items-start justify-between gap-4 border-b border-[var(--hairline)] pb-4">
           <div>
             <p className="eyebrow">M01 · TÙY CHỈNH MÓN</p>

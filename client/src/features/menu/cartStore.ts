@@ -5,6 +5,7 @@ export interface CartItem {
   productId: string;
   productCode: string;
   productName: string;
+  imageKey?: string | null;
   variantId: string;
   variantLabel: string;
   selectedOptions: Array<{

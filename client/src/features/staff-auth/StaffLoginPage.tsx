@@ -123,7 +123,7 @@ export function StaffLoginPage() {
           </form>
 
           <div className="mt-6 border-t border-[var(--hairline)] pt-4 text-xs text-[var(--slate-muted)]">
-            <p className="font-semibold text-[var(--ink)]">Tài khoản demo cục bộ:</p>
+            <p className="font-semibold text-[var(--ink)]">Tài khoản vận hành nội bộ:</p>
             <p className="mt-1">
               <code>owner</code> / <code>manager</code> / <code>cashier</code> /{" "}
               <code>barista</code> / <code>inventory</code> · Mật khẩu:{" "}

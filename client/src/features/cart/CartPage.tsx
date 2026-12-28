@@ -1,6 +1,7 @@
 import { formatVnd } from "@elixir/domain";
 import { ArrowLeft, ShoppingBag, Trash2 } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
+import { ProductImage } from "../../components/ProductImage";
 import { useCartStore } from "../menu/cartStore";
 
 export function CartPage() {
@@ -71,22 +72,29 @@ export function CartPage() {
                   key={item.key}
                   className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between"
                 >
-                  <div className="min-w-0">
-                    <p className="font-display text-base font-bold">
-                      {item.productName}
-                    </p>
-                    <p className="text-xs text-[var(--slate-muted)]">
-                      Size {item.variantLabel} ·{" "}
-                      {formatVnd(item.unitPriceVnd)}/ly
-                    </p>
-                    {item.selectedOptions.length > 0 && (
-                      <p className="mt-1 text-xs text-[var(--ink)]/80">
-                        Tùy chọn:{" "}
-                        {item.selectedOptions
-                          .map((o) => o.valueName)
-                          .join(", ")}
+                  <div className="flex min-w-0 items-center gap-3">
+                    <ProductImage
+                      imageKey={item.imageKey}
+                      name={item.productName}
+                      className="h-14 w-14 shrink-0 border border-[var(--hairline)]"
+                    />
+                    <div className="min-w-0">
+                      <p className="font-display text-base font-bold">
+                        {item.productName}
                       </p>
-                    )}
+                      <p className="text-xs text-[var(--slate-muted)]">
+                        Size {item.variantLabel} ·{" "}
+                        {formatVnd(item.unitPriceVnd)}/ly
+                      </p>
+                      {item.selectedOptions.length > 0 && (
+                        <p className="mt-1 text-xs text-[var(--ink)]/80">
+                          Tùy chọn:{" "}
+                          {item.selectedOptions
+                            .map((o) => o.valueName)
+                            .join(", ")}
+                        </p>
+                      )}
+                    </div>
                   </div>
 
                   <div className="flex items-center justify-between gap-4 sm:justify-end">

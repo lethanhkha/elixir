@@ -10,6 +10,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, CheckCircle2, Plus, X } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router-dom";
+import { ProductImage } from "../../../components/ProductImage";
 import { apiFetch } from "../../../lib/api";
 import { staffFetch } from "../../../lib/staffApi";
 import { StaffShell } from "../StaffShell";
@@ -254,33 +255,40 @@ export function PosPage() {
                 {visibleProducts.map((product) => (
                   <div
                     key={product.id}
-                    className="border border-[var(--hairline)] bg-[var(--cream-raised)] p-3"
+                    className="flex items-start gap-3 border border-[var(--hairline)] bg-[var(--cream-raised)] p-3"
                   >
-                    <p className="font-display text-sm font-bold">
-                      {product.name}
-                    </p>
-                    <div className="mt-2 flex flex-wrap gap-1.5">
-                      {product.variants.map((v) => (
-                        <button
-                          key={v.id}
-                          type="button"
-                          disabled={activeTab.status !== "DRAFT"}
-                          onClick={() =>
-                            addItemToActiveTab({
-                              productId: product.id,
-                              productName: product.name,
-                              variantId: v.id,
-                              variantLabel: `${v.sizeCode}`,
-                              optionValueIds: [],
-                              optionLabels: [],
-                              unitPriceVnd: Number(v.basePriceVnd),
-                            })
-                          }
-                          className="border border-[var(--hairline-strong)] px-2.5 py-1 text-xs font-semibold hover:bg-[var(--ink)] hover:text-[var(--cream)] disabled:opacity-40"
-                        >
-                          {v.sizeCode} · {formatVnd(BigInt(v.basePriceVnd))}
-                        </button>
-                      ))}
+                    <ProductImage
+                      imageKey={product.imageKey}
+                      name={product.name}
+                      className="h-14 w-14 shrink-0 border border-[var(--hairline)]"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <p className="font-display text-sm font-bold">
+                        {product.name}
+                      </p>
+                      <div className="mt-2 flex flex-wrap gap-1.5">
+                        {product.variants.map((v) => (
+                          <button
+                            key={v.id}
+                            type="button"
+                            disabled={activeTab.status !== "DRAFT"}
+                            onClick={() =>
+                              addItemToActiveTab({
+                                productId: product.id,
+                                productName: product.name,
+                                variantId: v.id,
+                                variantLabel: `${v.sizeCode}`,
+                                optionValueIds: [],
+                                optionLabels: [],
+                                unitPriceVnd: Number(v.basePriceVnd),
+                              })
+                            }
+                            className="border border-[var(--hairline-strong)] px-2.5 py-1 text-xs font-semibold hover:bg-[var(--ink)] hover:text-[var(--cream)] disabled:opacity-40"
+                          >
+                            {v.sizeCode} · {formatVnd(BigInt(v.basePriceVnd))}
+                          </button>
+                        ))}
+                      </div>
                     </div>
                   </div>
                 ))}

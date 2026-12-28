@@ -3,9 +3,8 @@ import { Link, NavLink } from "react-router-dom";
 export function ElixirHeader() {
   return (
     <header className="sticky top-0 z-30 border-b border-[var(--hairline)] bg-[var(--cream)]/95 backdrop-blur-sm">
-      {/* Thin prototype notice strip per DESIGN.md */}
       <div className="border-b border-[var(--coral-wash-border)] bg-[var(--coral-wash-bg)] px-4 py-1 text-center text-[11px] font-medium text-[var(--ink)]">
-        BẢN THỬ NGHIỆM · Dữ liệu demo cục bộ · Đơn giá VND (Asia/Ho_Chi_Minh)
+        ELIXIR · FLAVOR LAB · 07:30 – 22:00 · Phục vụ tại bàn & Mang đi
       </div>
 
       <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4">

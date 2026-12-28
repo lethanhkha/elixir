@@ -15,6 +15,7 @@ coverage/
 # Runtime exports and backups; không đặt migration trong các thư mục này
 backups/
 exports/
+uploads/
 tmp/
 *.dump
 *.sql.gz

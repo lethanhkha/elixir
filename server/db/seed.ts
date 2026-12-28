@@ -193,6 +193,7 @@ async function seed() {
         categoryCode: string;
         name: string;
         description: string;
+        imageKey: string;
         flavorTone: "mango" | "espresso" | "avocado" | "citrus" | "botanical";
         isConfigurable: boolean;
         temporarilyUnavailable: boolean;
@@ -204,6 +205,7 @@ async function seed() {
           categoryCode: "CAT-FRUIT-TEA",
           name: "Trà xoài",
           description: "Trà nhài ủ lạnh kết hợp puree xoài chín vàng tươi mát.",
+          imageKey: "/images/products/tra-xoai.jpg",
           flavorTone: "mango",
           isConfigurable: true,
           temporarilyUnavailable: false,
@@ -218,6 +220,7 @@ async function seed() {
           categoryCode: "CAT-FRUIT-TEA",
           name: "Trà cam chanh dây",
           description: "Hương cam vàng thanh mát hòa cùng chanh dây và trà ô long.",
+          imageKey: "/images/products/tra-cam-chanh-day.jpg",
           flavorTone: "citrus",
           isConfigurable: true,
           temporarilyUnavailable: false,
@@ -232,6 +235,7 @@ async function seed() {
           categoryCode: "CAT-COFFEE",
           name: "Cà phê sữa đá",
           description: "Robusta rang mộc pha phin đậm vị cân bằng cùng sữa đặc.",
+          imageKey: "/images/products/ca-phe-sua-da.jpg",
           flavorTone: "espresso",
           isConfigurable: true,
           temporarilyUnavailable: false,
@@ -246,6 +250,7 @@ async function seed() {
           categoryCode: "CAT-COFFEE",
           name: "Cold Brew cam sả",
           description: "Cà phê ủ lạnh 16 giờ, hậu vị thanh cùng lát cam tươi.",
+          imageKey: "/images/products/cold-brew-cam-sa.jpg",
           flavorTone: "espresso",
           isConfigurable: true,
           temporarilyUnavailable: false,
@@ -260,6 +265,7 @@ async function seed() {
           categoryCode: "CAT-JUICE",
           name: "Nước ép dứa chanh leo",
           description: "Ép lạnh nguyên chất 100% từ dứa mật và chanh leo.",
+          imageKey: "/images/products/nuoc-ep-dua-chanh-leo.jpg",
           flavorTone: "citrus",
           isConfigurable: true,
           temporarilyUnavailable: false,
@@ -274,6 +280,7 @@ async function seed() {
           categoryCode: "CAT-JUICE",
           name: "Nước ép dưa hấu bạc hà",
           description: "Thanh nhiệt nhẹ dịu từ dưa hấu đỏ và lá bạc hà tươi.",
+          imageKey: "/images/products/nuoc-ep-dua-hau-bac-ha.jpg",
           flavorTone: "botanical",
           isConfigurable: true,
           temporarilyUnavailable: true, // Demo temporarily unavailable state on C02
@@ -287,6 +294,7 @@ async function seed() {
           categoryCode: "CAT-SMOOTHIE",
           name: "Sinh tố bơ",
           description: "Bơ sáp Đắk Lắk xay mịn cùng sữa tươi thanh trùng.",
+          imageKey: "/images/products/sinh-to-bo.jpg",
           flavorTone: "avocado",
           isConfigurable: true,
           temporarilyUnavailable: false,
@@ -301,6 +309,7 @@ async function seed() {
           categoryCode: "CAT-SMOOTHIE",
           name: "Sinh tố xoài sữa chua",
           description: "Xoài cát chín hòa quyện sữa chua Hy Lạp béo nhẹ.",
+          imageKey: "/images/products/sinh-to-xoai-sua-chua.jpg",
           flavorTone: "mango",
           isConfigurable: true,
           temporarilyUnavailable: false,
@@ -315,6 +324,7 @@ async function seed() {
           categoryCode: "CAT-BOTTLED",
           name: "Nước suối đóng chai",
           description: "Nước khoáng thiên nhiên ướp lạnh 500ml.",
+          imageKey: "/images/products/nuoc-suoi.jpg",
           flavorTone: "botanical",
           isConfigurable: false,
           temporarilyUnavailable: false,
@@ -328,6 +338,7 @@ async function seed() {
           categoryCode: "CAT-BOTTLED",
           name: "Kombucha lựu đỏ đóng chai",
           description: "Trà lên men tự nhiên đóng chai thủy tinh 330ml.",
+          imageKey: "/images/products/kombucha-luu-do.jpg",
           flavorTone: "citrus",
           isConfigurable: false,
           temporarilyUnavailable: false,
@@ -349,12 +360,16 @@ async function seed() {
             categoryId,
             name: p.name,
             description: p.description,
+            imageKey: p.imageKey,
             flavorTone: p.flavorTone,
             isConfigurable: p.isConfigurable,
             temporarilyUnavailable: p.temporarilyUnavailable,
             sortOrder: p.sortOrder,
           })
-          .onConflictDoNothing();
+          .onConflictDoUpdate({
+            target: schema.products.code,
+            set: { imageKey: p.imageKey },
+          });
 
         const [productRow] = await tx
           .select()
