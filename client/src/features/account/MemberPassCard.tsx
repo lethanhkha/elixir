@@ -1,0 +1,197 @@
+import { useReducedMotion } from "motion/react";
+import { type PointerEvent, useState } from "react";
+
+export interface MemberPassCardProps {
+  displayName: string;
+  username?: string | null;
+  points?: number;
+  memberSince?: string | null;
+  previewMode?: boolean;
+  className?: string;
+}
+
+export function getMemberTier(points: number): {
+  label: string;
+  nextLabel: string | null;
+  nextTarget: number | null;
+  progressPct: number;
+  remaining: number;
+} {
+  if (points >= 200) {
+    return {
+      label: "Hội viên Vàng",
+      nextLabel: null,
+      nextTarget: null,
+      progressPct: 100,
+      remaining: 0,
+    };
+  }
+  if (points >= 50) {
+    const pct = Math.min(100, Math.round(((points - 50) / 150) * 100));
+    return {
+      label: "Người sành vị",
+      nextLabel: "Hội viên Vàng",
+      nextTarget: 200,
+      progressPct: pct,
+      remaining: 200 - points,
+    };
+  }
+  const pct = Math.min(100, Math.round((points / 50) * 100));
+  return {
+    label: "Khách mới",
+    nextLabel: "Người sành vị",
+    nextTarget: 50,
+    progressPct: pct,
+    remaining: 50 - points,
+  };
+}
+
+export function MemberPassCard({
+  displayName,
+  username,
+  points = 0,
+  memberSince,
+  previewMode = false,
+  className = "",
+}: MemberPassCardProps) {
+  const prefersReducedMotion = useReducedMotion() ?? false;
+  const [tilt, setTilt] = useState({ rx: 0, ry: 0, gx: 50, gy: 35, active: false });
+
+  const tier = getMemberTier(points);
+  const resolvedName = displayName.trim() || (previewMode ? "Tên của bạn" : "Thành viên Elixir");
+  const resolvedHandle = username?.trim()
+    ? `@${username.trim().replace(/^@/, "")}`
+    : previewMode
+      ? "@thanhvien"
+      : "";
+  const formattedYear = memberSince
+    ? new Date(memberSince).getFullYear().toString()
+    : new Date().getFullYear().toString();
+
+  const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
+    if (prefersReducedMotion) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const px = (e.clientX - rect.left) / rect.width;
+    const py = (e.clientY - rect.top) / rect.height;
+    setTilt({
+      rx: (0.5 - py) * 7,
+      ry: (px - 0.5) * 8,
+      gx: px * 100,
+      gy: py * 100,
+      active: true,
+    });
+  };
+
+  const onPointerLeave = () => {
+    setTilt({ rx: 0, ry: 0, gx: 50, gy: 35, active: false });
+  };
+
+  return (
+    <div
+      onPointerMove={onPointerMove}
+      onPointerLeave={onPointerLeave}
+      style={{ perspective: "900px" }}
+      className={`select-none ${className}`}
+    >
+      <div
+        style={{
+          transform: prefersReducedMotion
+            ? undefined
+            : `rotateX(${tilt.rx}deg) rotateY(${tilt.ry}deg)`,
+          transition: tilt.active
+            ? "transform 110ms ease-out"
+            : "transform 480ms cubic-bezier(0.22, 1, 0.36, 1)",
+        }}
+        className="relative overflow-hidden border border-[#F5F1E8]/20 bg-[#1B1D1A] p-6 text-[#F5F1E8] shadow-[0_24px_48px_-16px_rgba(20,18,14,0.45)] sm:p-7"
+      >
+        {/* Warm foil sheen tracking cursor */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 transition-opacity duration-300"
+          style={{
+            opacity: tilt.active ? 0.95 : 0.45,
+            background: `radial-gradient(280px circle at ${tilt.gx}% ${tilt.gy}%, rgba(235, 196, 132, 0.24), rgba(227, 118, 92, 0.08) 42%, transparent 72%)`,
+          }}
+        />
+
+        {/* Delicate corner registration accents */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-3 border border-[#F5F1E8]/10"
+        />
+
+        <div className="relative z-10 flex flex-col justify-between gap-8">
+          {/* Card top row */}
+          <div className="flex items-start justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <span className="flex h-9 w-9 items-center justify-center rounded-full border border-[#F5F1E8]/30 bg-[#F5F1E8]/10 font-display text-base font-bold text-[#F5F1E8]">
+                e
+              </span>
+              <div>
+                <p className="font-display text-sm font-bold tracking-tight text-[#F5F1E8]">
+                  Elixir<span className="text-[var(--coral)]">.</span>
+                </p>
+                <p className="text-[10px] font-medium uppercase tracking-[0.18em] text-[#E6DFD2]/75">
+                  Flavor Club · {formattedYear}
+                </p>
+              </div>
+            </div>
+
+            <span className="shrink-0 whitespace-nowrap border border-[#EBC484]/45 bg-[#EBC484]/12 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#F2D399]">
+              {tier.label}
+            </span>
+          </div>
+
+          {/* Holder identity & live points */}
+          <div className="flex items-end justify-between gap-4">
+            <div className="min-w-0">
+              <p className="text-[10px] uppercase tracking-[0.16em] text-[#E6DFD2]/65">
+                {previewMode ? "Xem trước thẻ thành viên" : "Chủ thẻ"}
+              </p>
+              <p className="mt-1 truncate font-display text-xl font-bold tracking-tight text-[#F5F1E8] sm:text-2xl">
+                {resolvedName}
+              </p>
+              {resolvedHandle && (
+                <p className="mt-0.5 truncate font-mono text-xs text-[#E6DFD2]/75">
+                  {resolvedHandle}
+                </p>
+              )}
+            </div>
+
+            <div className="shrink-0 text-right">
+              <p className="text-[10px] uppercase tracking-[0.16em] text-[#E6DFD2]/65">
+                Số dư
+              </p>
+              <p className="mt-0.5 font-display text-2xl font-extrabold tabular-nums text-[#F2D399] sm:text-3xl">
+                {points}
+              </p>
+              <p className="text-[10px] uppercase tracking-[0.14em] text-[#E6DFD2]/70">
+                điểm
+              </p>
+            </div>
+          </div>
+
+          {/* Tier progress bar */}
+          <div className="space-y-1.5 border-t border-[#F5F1E8]/12 pt-3.5">
+            <div className="flex items-center justify-between text-[11px] text-[#E6DFD2]/80">
+              <span>
+                {tier.nextLabel
+                  ? `Còn ${tier.remaining} điểm để lên ${tier.nextLabel}`
+                  : "Bạn đang ở hạng cao nhất tại Elixir"}
+              </span>
+              <span className="font-mono text-[10px] tabular-nums text-[#F2D399]">
+                {tier.progressPct}%
+              </span>
+            </div>
+            <div className="h-1.5 w-full overflow-hidden bg-[#F5F1E8]/12">
+              <div
+                className="h-full bg-[#EBC484] transition-all duration-500 ease-out"
+                style={{ width: `${tier.progressPct}%` }}
+              />
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
