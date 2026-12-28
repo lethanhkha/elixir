@@ -14,7 +14,7 @@ function fmtVndStr(val: string): string {
 
 export function ReportsPage() {
   return (
-    <StaffShell title="S36–S37 · Báo Cáo Doanh Thu, Giá Vốn & Tồn Kho">
+    <StaffShell title="Báo Cáo Doanh Thu, Giá Vốn & Tồn Kho" allowedRoles={["MANAGER", "OWNER"]}>
       {({ me }) => {
         const isAllowed = me.user.roles.some(
           (r) => r === "MANAGER" || r === "OWNER",

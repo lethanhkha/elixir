@@ -21,7 +21,7 @@ export function CartPage() {
             <span>Quay lại thực đơn</span>
           </Link>
           <span className="font-mono text-xs uppercase tracking-widest text-[var(--slate-muted)]">
-            C03 · Giỏ hàng
+            Giỏ hàng
           </span>
         </div>
       </header>

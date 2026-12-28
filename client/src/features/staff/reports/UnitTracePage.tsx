@@ -17,7 +17,7 @@ export function UnitTracePage() {
   });
 
   return (
-    <StaffShell title="S40 · Truy Vết Nguồn Gốc Ly Bán">
+    <StaffShell title="Truy Vết Nguồn Gốc Ly Bán" allowedRoles={["MANAGER", "OWNER"]}>
       {({ me }) => {
         const isAllowed = me.user.roles.some(
           (r) => r === "MANAGER" || r === "OWNER",

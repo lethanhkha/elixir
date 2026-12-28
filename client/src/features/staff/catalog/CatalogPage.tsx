@@ -211,7 +211,7 @@ export function CatalogPage() {
   });
 
   return (
-    <StaffShell title="S12 · Quản lý menu & tùy chọn">
+    <StaffShell title="Quản lý menu & tùy chọn" allowedRoles={["MANAGER", "OWNER"]}>
       {({ me }) => {
         const allowed = me.user.roles.some(
           (r) => r === "MANAGER" || r === "OWNER",

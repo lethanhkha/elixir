@@ -117,7 +117,7 @@ export function AccountLoginPage() {
       <ElixirHeader />
       <main className="mx-auto max-w-md px-4 py-12">
         <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[var(--slate-muted)]">
-          C07 · THÀNH VIÊN ELIXIR
+          THÀNH VIÊN ELIXIR
         </p>
         <h1 className="mt-1 font-display text-3xl font-extrabold">
           Đăng nhập<span className="text-[var(--coral)]">.</span>
@@ -204,7 +204,7 @@ export function AccountRegisterPage() {
       <ElixirHeader />
       <main className="mx-auto max-w-md px-4 py-12">
         <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[var(--slate-muted)]">
-          C08 · ĐĂNG KÝ THÀNH VIÊN
+          ĐĂNG KÝ THÀNH VIÊN
         </p>
         <h1 className="mt-1 font-display text-3xl font-extrabold">
           Tạo tài khoản<span className="text-[var(--coral)]">.</span>
@@ -324,7 +324,7 @@ export function AccountRecoverPage() {
       <ElixirHeader />
       <main className="mx-auto max-w-md px-4 py-12">
         <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[var(--slate-muted)]">
-          C09 · KHÔI PHỤC TÀI KHOẢN
+          KHÔI PHỤC TÀI KHOẢN
         </p>
         <h1 className="mt-1 font-display text-3xl font-extrabold">
           Đặt lại mật khẩu<span className="text-[var(--coral)]">.</span>
@@ -475,7 +475,7 @@ export function AccountProfilePage() {
       <ElixirHeader />
       <main className="mx-auto max-w-4xl px-4 py-8">
         <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[var(--slate-muted)]">
-          C10 · TÀI KHOẢN CÁ NHÂN
+          TÀI KHOẢN CÁ NHÂN
         </p>
         <div className="mt-1 flex flex-wrap items-center justify-between gap-3">
           <h1 className="font-display text-3xl font-extrabold">
@@ -599,7 +599,7 @@ export function AccountOrdersPage() {
       <ElixirHeader />
       <main className="mx-auto max-w-4xl px-4 py-8">
         <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[var(--slate-muted)]">
-          C11 · LỊCH SỬ MUA HÀNG
+          LỊCH SỬ MUA HÀNG
         </p>
         <h1 className="mt-1 font-display text-3xl font-extrabold">
           Đơn hàng của bạn<span className="text-[var(--coral)]">.</span>
@@ -684,7 +684,7 @@ export function AccountDrinksPage() {
       <ElixirHeader />
       <main className="mx-auto max-w-4xl px-4 py-8">
         <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[var(--slate-muted)]">
-          C12 · ĐỒ UỐNG ĐÃ LƯU
+          ĐỒ UỐNG ĐÃ LƯU
         </p>
         <h1 className="mt-1 font-display text-3xl font-extrabold">
           Món yêu thích<span className="text-[var(--coral)]">.</span>
@@ -756,7 +756,7 @@ export function AccountPointsPage() {
       <ElixirHeader />
       <main className="mx-auto max-w-4xl px-4 py-8">
         <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[var(--slate-muted)]">
-          C13 · ĐIỂM THƯỞNG
+          ĐIỂM THƯỞNG
         </p>
         <h1 className="mt-1 font-display text-3xl font-extrabold">
           Sổ điểm Elixir<span className="text-[var(--coral)]">.</span>

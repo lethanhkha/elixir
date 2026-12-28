@@ -91,7 +91,7 @@ export function PaymentsPage() {
   const rows = ledgerQuery.data ?? [];
 
   return (
-    <StaffShell title="S10 · Sổ Giao Dịch & Đối Soát Thanh Toán">
+    <StaffShell title="Sổ Giao Dịch & Đối Soát Thanh Toán" allowedRoles={["CASHIER", "MANAGER", "OWNER"]}>
       {({ me }) => {
         const allowed = me.user.roles.some((r) =>
           ["CASHIER", "MANAGER", "OWNER"].includes(r),
@@ -187,7 +187,7 @@ export function PaymentsPage() {
                 to="/staff/orders"
                 className="ml-auto border border-[var(--ink)] px-3 py-2 font-bold uppercase"
               >
-                Mở danh sách đơn (S05)
+                Mở danh sách đơn
               </Link>
             </section>
 

@@ -52,7 +52,7 @@ export function ShiftPage() {
   });
 
   return (
-    <StaffShell title="S08 · Quản Lý Ca & Két Tiền Mặt">
+    <StaffShell title="Quản Lý Ca & Két Tiền Mặt" allowedRoles={["CASHIER", "MANAGER", "OWNER"]}>
       {({ activeShift }) => (
         <div className="space-y-6">
           {errorMsg && (

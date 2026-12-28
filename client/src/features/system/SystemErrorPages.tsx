@@ -8,7 +8,7 @@ export function ForbiddenPage() {
       <ElixirHeader />
       <main className="mx-auto max-w-xl px-4 py-20 text-center">
         <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--coral)]">
-          X01 · 403
+          LỖI 403
         </p>
         <h1 className="mt-2 font-display text-3xl font-extrabold">
           Không có quyền truy cập<span className="text-[var(--coral)]">.</span>
@@ -42,7 +42,7 @@ export function NotFoundPage() {
       <ElixirHeader />
       <main className="mx-auto max-w-xl px-4 py-20 text-center">
         <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--coral)]">
-          X02 · 404
+          LỖI 404
         </p>
         <h1 className="mt-2 font-display text-3xl font-extrabold">
           Không tìm thấy trang<span className="text-[var(--coral)]">.</span>
@@ -80,7 +80,7 @@ export function ServiceUnavailablePage({
       <ElixirHeader />
       <main className="mx-auto max-w-xl px-4 py-20 text-center">
         <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--coral)]">
-          X03 · 503
+          LỖI 503
         </p>
         <h1 className="mt-2 font-display text-3xl font-extrabold">
           Dịch vụ tạm gián đoạn<span className="text-[var(--coral)]">.</span>

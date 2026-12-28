@@ -21,7 +21,7 @@ export function StockCountsPage() {
   });
 
   return (
-    <StaffShell title="S25 · Sổ Phiên Kiểm Kê">
+    <StaffShell title="Sổ Phiên Kiểm Kê" allowedRoles={["INVENTORY", "MANAGER", "OWNER"]}>
       {({ me }) => {
         const allowed = me.user.roles.some((r) =>
           ["INVENTORY", "MANAGER", "OWNER"].includes(r),

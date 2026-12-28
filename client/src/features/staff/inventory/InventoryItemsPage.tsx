@@ -152,7 +152,7 @@ export function InventoryItemsPage() {
   });
 
   return (
-    <StaffShell title="S15 · Danh mục nguyên liệu">
+    <StaffShell title="Danh mục nguyên liệu" allowedRoles={["INVENTORY", "MANAGER", "OWNER"]}>
       {({ me }) => {
         const allowed = me.user.roles.some(
           (r) => r === "INVENTORY" || r === "MANAGER" || r === "OWNER",

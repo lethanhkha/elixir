@@ -41,7 +41,7 @@ export function PromotionsPage() {
   });
 
   return (
-    <StaffShell title="S30 · Quản Lý Khuyến Mãi">
+    <StaffShell title="Quản Lý Khuyến Mãi" allowedRoles={["CASHIER", "MANAGER", "OWNER"]}>
       {({ me }) => {
         const isManager = me.user.roles.some(
           (r) => r === "MANAGER" || r === "OWNER",

@@ -224,9 +224,10 @@ export function ProductEditorPage() {
     <StaffShell
       title={
         isNew
-          ? "S13 · Tạo món mới"
-          : `S13 · Biên tập món ${productQuery.data?.name ?? ""}`.trim()
+          ? "Tạo món mới"
+          : `Biên tập món ${productQuery.data?.name ?? ""}`.trim()
       }
+      allowedRoles={["MANAGER", "OWNER"]}
     >
       {({ me }) => {
         const allowed = me.user.roles.some(
@@ -507,7 +508,7 @@ export function ProductEditorPage() {
               <div className="space-y-6">
                 <section className="hairline-card space-y-3 p-5">
                   <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--slate-muted)]">
-                    Ảnh món · M15
+                    Ảnh món
                   </h2>
                   <ProductImage
                     imageKey={imageKey}

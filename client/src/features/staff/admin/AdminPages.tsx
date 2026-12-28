@@ -100,7 +100,7 @@ export function CustomersAdminPage() {
   });
 
   return (
-    <StaffShell title="S28 · Thành viên">
+    <StaffShell title="Thành viên" allowedRoles={["MANAGER", "OWNER"]}>
       {() => (
         <div className="space-y-4">
           <div className="flex flex-wrap gap-2">
@@ -199,7 +199,7 @@ export function CustomerDetailPage() {
   });
 
   return (
-    <StaffShell title="S29 · Hồ sơ thành viên">
+    <StaffShell title="Hồ sơ thành viên" allowedRoles={["MANAGER", "OWNER"]}>
       {() => (
         <div className="space-y-6">
           <Link to="/staff/customers" className="text-xs underline">
@@ -378,7 +378,7 @@ export function PromotionDetailPage() {
   });
 
   return (
-    <StaffShell title={isNew ? "S31 · Tạo khuyến mãi" : "S31 · Cấu hình khuyến mãi"}>
+    <StaffShell title={isNew ? "Tạo khuyến mãi" : "Cấu hình khuyến mãi"} allowedRoles={["MANAGER", "OWNER"]}>
       {() => (
         <form
           onSubmit={(e: FormEvent) => {
@@ -504,7 +504,7 @@ export function TeamAdminPage() {
   });
 
   return (
-    <StaffShell title="S32 · Nhân sự & phân quyền" allowedRoles={["OWNER"]}>
+    <StaffShell title="Nhân sự & phân quyền" allowedRoles={["OWNER"]}>
       {() => (
         <div className="space-y-4">
           <div className="flex justify-end">
@@ -632,7 +632,7 @@ export function TeamMemberDetailPage() {
 
   return (
     <StaffShell
-      title={isNew ? "S33 · Tạo nhân viên" : "S33 · Phân quyền nhân viên"}
+      title={isNew ? "Tạo nhân viên" : "Phân quyền nhân viên"}
       allowedRoles={["OWNER"]}
     >
       {() => (
@@ -774,7 +774,7 @@ export function AuditLogPage() {
 
   return (
     <StaffShell
-      title="S34 · Nhật ký thao tác"
+      title="Nhật ký thao tác"
       allowedRoles={["MANAGER", "OWNER"]}
     >
       {() => (
@@ -865,7 +865,7 @@ export function SettingsPage() {
 
   return (
     <StaffShell
-      title="S35 · Cấu hình cửa hàng"
+      title="Cấu hình cửa hàng"
       allowedRoles={["MANAGER", "OWNER"]}
     >
       {() => (

@@ -193,7 +193,7 @@ export function TablesPage() {
   };
 
   return (
-    <StaffShell title="S06 · Sơ Đồ 8 Bàn, QR & Phiên Bàn">
+    <StaffShell title="Sơ Đồ 8 Bàn, QR & Phiên Bàn" allowedRoles={["CASHIER", "MANAGER", "OWNER"]}>
       {() => (
         <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">

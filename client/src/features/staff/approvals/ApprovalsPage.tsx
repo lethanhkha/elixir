@@ -87,7 +87,7 @@ export function ApprovalsPage() {
   const items = approvalsQuery.data ?? [];
 
   return (
-    <StaffShell title="S11 · Hàng Đợi Phê Duyệt">
+    <StaffShell title="Hàng Đợi Phê Duyệt" allowedRoles={["MANAGER", "OWNER"]}>
       {({ me }) => {
         const allowed = me.user.roles.some(
           (r) => r === "MANAGER" || r === "OWNER",

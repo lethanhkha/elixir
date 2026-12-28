@@ -126,7 +126,7 @@ export function SuppliersPage() {
   });
 
   return (
-    <StaffShell title="S17 · Nhà cung cấp & phiếu nhập">
+    <StaffShell title="Nhà cung cấp & phiếu nhập" allowedRoles={["INVENTORY", "MANAGER", "OWNER"]}>
       {({ me }) => {
         const allowed = me.user.roles.some(
           (r) => r === "INVENTORY" || r === "MANAGER" || r === "OWNER",

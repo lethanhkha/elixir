@@ -72,7 +72,7 @@ export function OrderTrackingPage() {
           </Link>
           <span className="inline-flex items-center gap-1.5 font-mono text-xs text-[var(--slate-muted)]">
             <RefreshCw className="h-3 w-3" />
-            C06 · Tự cập nhật 5s
+            Tự cập nhật 5s
           </span>
         </div>
       </header>

@@ -112,7 +112,7 @@ export function CheckoutPage() {
             <span>Quay lại giỏ hàng</span>
           </Link>
           <span className="font-mono text-xs uppercase tracking-widest text-[var(--slate-muted)]">
-            C04 · Xác nhận đơn
+            Xác nhận đơn
           </span>
         </div>
       </header>

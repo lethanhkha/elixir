@@ -34,7 +34,7 @@ export function QuickCartBar({
         <div className="mx-auto max-h-72 max-w-4xl overflow-y-auto border-b border-[var(--cream)]/15 px-4 py-3">
           <div className="mb-2 flex items-center justify-between">
             <span className="text-xs font-semibold uppercase tracking-wider text-[var(--cream)]/75">
-              M02 · Giỏ hàng tạm ({totalCount} ly)
+              Giỏ hàng tạm ({totalCount} ly)
             </span>
             <button
               type="button"

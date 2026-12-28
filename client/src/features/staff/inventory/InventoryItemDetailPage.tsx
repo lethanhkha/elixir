@@ -62,7 +62,8 @@ export function InventoryItemDetailPage() {
 
   return (
     <StaffShell
-      title={`S16 · Tồn kho nguyên liệu${detail ? ` · ${detail.name}` : ""}`}
+      title={`Tồn kho nguyên liệu${detail ? ` · ${detail.name}` : ""}`}
+      allowedRoles={["INVENTORY", "MANAGER", "OWNER"]}
     >
       {() => {
         if (detailQuery.isLoading) {

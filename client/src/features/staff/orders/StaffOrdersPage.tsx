@@ -23,7 +23,7 @@ export function StaffOrdersPage() {
   );
 
   return (
-    <StaffShell title="S04 · Danh sách đơn hàng">
+    <StaffShell title="Danh sách đơn hàng" allowedRoles={["CASHIER", "MANAGER", "OWNER"]}>
       {() => (
         <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">

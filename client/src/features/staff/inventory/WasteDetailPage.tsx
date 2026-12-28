@@ -21,7 +21,8 @@ export function WasteDetailPage() {
 
   return (
     <StaffShell
-      title={isNew ? "S24 · Tạo Phiếu Hủy Hàng" : "S24 · Chi Tiết Phiếu Hủy Hàng"}
+      title={isNew ? "Tạo Phiếu Hủy Hàng" : "Chi Tiết Phiếu Hủy Hàng"}
+      allowedRoles={["INVENTORY", "MANAGER", "OWNER"]}
     >
       {({ me }) => {
         const allowed = me.user.roles.some((r) =>

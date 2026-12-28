@@ -41,7 +41,7 @@ export function InventoryPage() {
   });
 
   return (
-    <StaffShell title="S18–S27 · Tổng Quan Kho, Nhập, Sơ Chế, Hủy & Kiểm Kê">
+    <StaffShell title="Tổng Quan Kho, Nhập, Sơ Chế, Hủy & Kiểm Kê" allowedRoles={["INVENTORY", "MANAGER", "OWNER"]}>
       {({ me }) => {
         const allowed = me.user.roles.some((r) =>
           ["INVENTORY", "MANAGER", "OWNER"].includes(r),
@@ -143,10 +143,10 @@ export function InventoryPage() {
             <div className="flex flex-wrap gap-1.5 border-b border-[var(--hairline-strong)] pb-2">
               {(
                 [
-                  ["STOCK", "Tồn kho & Nhập kho (S16–S17)"],
-                  ["PRODUCTION", "Sơ chế (S19)"],
-                  ["WASTE", "Hủy hàng (S20)"],
-                  ["COUNTS", "Kiểm kê (S21–S22)"],
+                  ["STOCK", "Tồn kho & Nhập kho"],
+                  ["PRODUCTION", "Sơ chế"],
+                  ["WASTE", "Hủy hàng"],
+                  ["COUNTS", "Kiểm kê"],
                 ] as const
               ).map(([k, label]) => (
                 <button
@@ -227,7 +227,7 @@ export function InventoryPage() {
                       to="/staff/inventory/receipts"
                       className="text-[11px] font-bold uppercase underline decoration-dotted"
                     >
-                      Xem lịch sử phiếu nhập (S19)
+                      Xem lịch sử phiếu nhập
                     </Link>
                   </div>
                   <div className="overflow-x-auto">
@@ -282,7 +282,7 @@ export function InventoryPage() {
                       to="/staff/inventory/production"
                       className="text-[11px] font-bold uppercase underline decoration-dotted"
                     >
-                      Mở sổ sơ chế (S21)
+                      Mở sổ sơ chế
                     </Link>
                   </div>
                   <div className="divide-y divide-[var(--hairline)] text-xs">
@@ -323,7 +323,7 @@ export function InventoryPage() {
                       to="/staff/inventory/waste"
                       className="text-[11px] font-bold uppercase underline decoration-dotted"
                     >
-                      Mở sổ hủy hàng (S23)
+                      Mở sổ hủy hàng
                     </Link>
                   </div>
                   <p className="text-xs text-[var(--slate-muted)]">
@@ -346,7 +346,7 @@ export function InventoryPage() {
                           to={`/staff/inventory/counts/${cnt.id}`}
                           className="text-[11px] font-bold uppercase underline decoration-dotted"
                         >
-                          Mở phiếu kiểm kê {cnt.code} (S26)
+                          Mở phiếu kiểm kê {cnt.code}
                         </Link>
                       </div>
                       <StockCountCard count={cnt} />
@@ -361,7 +361,7 @@ export function InventoryPage() {
                 to="/staff/inventory/ledger"
                 className="border border-[var(--ink)] px-3 py-1.5"
               >
-                Sổ biến động kho (S27)
+                Sổ biến động kho
               </Link>
               <Link
                 to="/staff/inventory/items"

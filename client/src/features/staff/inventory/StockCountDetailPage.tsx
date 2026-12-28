@@ -23,7 +23,8 @@ export function StockCountDetailPage() {
 
   return (
     <StaffShell
-      title={isNew ? "S26 · Bắt Đầu Kiểm Kê" : "S26 · Chi Tiết Phiên Kiểm Kê"}
+      title={isNew ? "Bắt Đầu Kiểm Kê" : "Chi Tiết Phiên Kiểm Kê"}
+      allowedRoles={["INVENTORY", "MANAGER", "OWNER"]}
     >
       {({ me }) => {
         const allowed = me.user.roles.some((r) =>

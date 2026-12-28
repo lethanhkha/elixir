@@ -15,7 +15,7 @@ export function WastePage() {
   });
 
   return (
-    <StaffShell title="S23 · Sổ Hủy Hàng">
+    <StaffShell title="Sổ Hủy Hàng" allowedRoles={["INVENTORY", "MANAGER", "OWNER"]}>
       {({ me }) => {
         const allowed = me.user.roles.some((r) =>
           ["INVENTORY", "MANAGER", "OWNER"].includes(r),

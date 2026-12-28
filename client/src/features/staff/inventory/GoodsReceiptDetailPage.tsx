@@ -33,9 +33,10 @@ export function GoodsReceiptDetailPage() {
     <StaffShell
       title={
         isNew
-          ? "S20 · Tạo Phiếu Nhập Kho"
-          : `S20 · Chi Tiết Phiếu Nhập Kho`
+          ? "Tạo Phiếu Nhập Kho"
+          : `Chi Tiết Phiếu Nhập Kho`
       }
+      allowedRoles={["INVENTORY", "MANAGER", "OWNER"]}
     >
       {({ me }) => {
         const allowed = me.user.roles.some((r) =>

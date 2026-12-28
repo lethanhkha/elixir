@@ -5,224 +5,194 @@ import {
   ClipboardList,
   Coffee,
   CreditCard,
+  History,
   LayoutGrid,
+  type LucideIcon,
   Package,
   Receipt,
+  Settings,
   ShieldCheck,
   Tag,
   Truck,
+  UserCog,
+  Users,
   UtensilsCrossed,
   Wallet,
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { StaffShell } from "./StaffShell";
 
+interface HubCard {
+  to: string;
+  title: string;
+  description: string;
+  icon: LucideIcon;
+  roles: string[];
+  dynamicDescription?: "shift";
+}
+
+const HUB_CARDS: HubCard[] = [
+  {
+    to: "/staff/pos",
+    title: "POS Tại Quầy",
+    description: "Nhiều tab đơn song song, nhận đơn & thu tiền mặt.",
+    icon: CreditCard,
+    roles: ["OWNER", "MANAGER", "CASHIER"],
+  },
+  {
+    to: "/staff/orders",
+    title: "Quản lý đơn",
+    description: "Tiếp nhận đơn khách đặt, từ chối hoặc thu tiền.",
+    icon: ClipboardList,
+    roles: ["OWNER", "MANAGER", "CASHIER"],
+  },
+  {
+    to: "/staff/kds",
+    title: "KDS Pha chế",
+    description: "Hàng đợi từng ly theo thời gian tiếp nhận.",
+    icon: Coffee,
+    roles: ["OWNER", "MANAGER", "BARISTA"],
+  },
+  {
+    to: "/staff/tables",
+    title: "Bàn & QR",
+    description: "Mở phiên, chuyển bàn, tách thanh toán và tải mã QR.",
+    icon: LayoutGrid,
+    roles: ["OWNER", "MANAGER", "CASHIER"],
+  },
+  {
+    to: "/staff/payments",
+    title: "Sổ thanh toán & Đối soát",
+    description: "Tra cứu giao dịch, đối soát an toàn và in hóa đơn.",
+    icon: Receipt,
+    roles: ["OWNER", "MANAGER", "CASHIER"],
+  },
+  {
+    to: "/staff/shifts",
+    title: "Ca & Két tiền",
+    description: "Chưa mở ca làm việc",
+    icon: Wallet,
+    roles: ["OWNER", "MANAGER", "CASHIER"],
+    dynamicDescription: "shift",
+  },
+  {
+    to: "/staff/approvals",
+    title: "Hàng đợi phê duyệt",
+    description: "Duyệt hoặc từ chối đề nghị hủy, làm lại, hoàn tiền & kiểm kê.",
+    icon: ShieldCheck,
+    roles: ["OWNER", "MANAGER"],
+  },
+  {
+    to: "/staff/catalog",
+    title: "Quản lý Menu",
+    description: "Thêm món, ảnh, size, giá bán và công thức định lượng.",
+    icon: UtensilsCrossed,
+    roles: ["OWNER", "MANAGER"],
+  },
+  {
+    to: "/staff/inventory",
+    title: "Kho FEFO",
+    description: "Theo dõi lô, hạn dùng, phiếu nhập, sơ chế, hủy & kiểm kê.",
+    icon: Boxes,
+    roles: ["OWNER", "MANAGER", "INVENTORY"],
+  },
+  {
+    to: "/staff/inventory/items",
+    title: "Danh mục nguyên liệu",
+    description: "Quản lý SKU, đơn vị và xem tồn kho theo lô FEFO.",
+    icon: Package,
+    roles: ["OWNER", "MANAGER", "INVENTORY"],
+  },
+  {
+    to: "/staff/suppliers",
+    title: "Nhà cung cấp",
+    description: "Hồ sơ đối tác và lịch sử phiếu nhập hàng.",
+    icon: Truck,
+    roles: ["OWNER", "MANAGER", "INVENTORY"],
+  },
+  {
+    to: "/staff/customers",
+    title: "Thành viên",
+    description: "Tra cứu hồ sơ khách hàng, lịch sử đơn và sổ điểm.",
+    icon: Users,
+    roles: ["OWNER", "MANAGER"],
+  },
+  {
+    to: "/staff/promotions",
+    title: "Khuyến mãi",
+    description: "Quản lý mã giảm giá & lượt sử dụng.",
+    icon: Tag,
+    roles: ["OWNER", "MANAGER", "CASHIER"],
+  },
+  {
+    to: "/staff/reports/sales",
+    title: "Báo cáo",
+    description: "Doanh thu thuần, giá vốn (COGS), hao hụt, ca & truy vết.",
+    icon: BarChart3,
+    roles: ["OWNER", "MANAGER"],
+  },
+  {
+    to: "/staff/team",
+    title: "Nhân sự & Phân quyền",
+    description: "Quản lý tài khoản nhân viên, vai trò và thu hồi phiên.",
+    icon: UserCog,
+    roles: ["OWNER"],
+  },
+  {
+    to: "/staff/audit",
+    title: "Nhật ký thao tác",
+    description: "Theo dõi lịch sử thao tác bất biến toàn hệ thống.",
+    icon: History,
+    roles: ["OWNER", "MANAGER"],
+  },
+  {
+    to: "/staff/settings",
+    title: "Cấu hình cửa hàng",
+    description: "Thông tin thương hiệu, giờ hoạt động và thời gian nhận món.",
+    icon: Settings,
+    roles: ["OWNER", "MANAGER"],
+  },
+];
+
 export function StaffHubPage() {
   return (
-    <StaffShell title="S02 · Trung tâm vận hành">
-      {({ activeShift }) => (
-        <div className="space-y-6">
+    <StaffShell title="Trung tâm vận hành">
+      {({ me, activeShift }) => {
+        const roles = me.user.roles as string[];
+        const visibleCards = HUB_CARDS.filter((card) =>
+          card.roles.some((r) => roles.includes(r)),
+        );
+
+        return (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <Link
-              to="/staff/pos"
-              className="hairline-card flex flex-col justify-between p-5 transition hover:border-[var(--ink)]"
-            >
-              <CreditCard className="h-6 w-6 text-[var(--ink)]" />
-              <div className="mt-4">
-                <p className="font-mono text-xs text-[var(--slate-muted)]">S03</p>
-                <h2 className="font-display text-lg font-bold">POS Tại Quầy</h2>
-                <p className="mt-1 text-xs text-[var(--slate-muted)]">
-                  Nhiều tab đơn song song, nhận đơn & thu tiền mặt.
-                </p>
-              </div>
-            </Link>
+            {visibleCards.map((card) => {
+              const Icon = card.icon;
+              const description =
+                card.dynamicDescription === "shift" && activeShift
+                  ? `Đang mở · Tồn dự kiến ${formatVnd(BigInt(activeShift.expectedCashVnd))}`
+                  : card.description;
 
-            <Link
-              to="/staff/orders"
-              className="hairline-card flex flex-col justify-between p-5 transition hover:border-[var(--ink)]"
-            >
-              <ClipboardList className="h-6 w-6 text-[var(--ink)]" />
-              <div className="mt-4">
-                <p className="font-mono text-xs text-[var(--slate-muted)]">S04–S05</p>
-                <h2 className="font-display text-lg font-bold">Quản lý đơn</h2>
-                <p className="mt-1 text-xs text-[var(--slate-muted)]">
-                  Tiếp nhận đơn khách đặt, từ chối hoặc thu tiền.
-                </p>
-              </div>
-            </Link>
-
-            <Link
-              to="/staff/kds"
-              className="hairline-card flex flex-col justify-between p-5 transition hover:border-[var(--ink)]"
-            >
-              <Coffee className="h-6 w-6 text-[var(--ink)]" />
-              <div className="mt-4">
-                <p className="font-mono text-xs text-[var(--slate-muted)]">S07</p>
-                <h2 className="font-display text-lg font-bold">KDS Pha chế</h2>
-                <p className="mt-1 text-xs text-[var(--slate-muted)]">
-                  Hàng đợi từng ly theo thời gian tiếp nhận.
-                </p>
-              </div>
-            </Link>
-
-            <Link
-              to="/staff/shifts"
-              className="hairline-card flex flex-col justify-between p-5 transition hover:border-[var(--ink)]"
-            >
-              <Wallet className="h-6 w-6 text-[var(--ink)]" />
-              <div className="mt-4">
-                <p className="font-mono text-xs text-[var(--slate-muted)]">S08–S09</p>
-                <h2 className="font-display text-lg font-bold">Ca & Két tiền</h2>
-                <p className="mt-1 text-xs text-[var(--slate-muted)]">
-                  {activeShift
-                    ? `Đang mở · Tồn dự kiến ${formatVnd(BigInt(activeShift.expectedCashVnd))}`
-                    : "Chưa mở ca làm việc"}
-                </p>
-              </div>
-            </Link>
-
-            <Link
-              to="/staff/payments"
-              className="hairline-card flex flex-col justify-between p-5 transition hover:border-[var(--ink)]"
-            >
-              <Receipt className="h-6 w-6 text-[var(--ink)]" />
-              <div className="mt-4">
-                <p className="font-mono text-xs text-[var(--slate-muted)]">S10</p>
-                <h2 className="font-display text-lg font-bold">
-                  Sổ thanh toán & Đối soát
-                </h2>
-                <p className="mt-1 text-xs text-[var(--slate-muted)]">
-                  Tra cứu giao dịch, đối soát an toàn và in hóa đơn.
-                </p>
-              </div>
-            </Link>
-
-            <Link
-              to="/staff/approvals"
-              className="hairline-card flex flex-col justify-between p-5 transition hover:border-[var(--ink)]"
-            >
-              <ShieldCheck className="h-6 w-6 text-[var(--ink)]" />
-              <div className="mt-4">
-                <p className="font-mono text-xs text-[var(--slate-muted)]">S11</p>
-                <h2 className="font-display text-lg font-bold">
-                  Hàng đợi phê duyệt
-                </h2>
-                <p className="mt-1 text-xs text-[var(--slate-muted)]">
-                  Duyệt hoặc từ chối đề nghị hủy, làm lại, hoàn tiền & kiểm kê.
-                </p>
-              </div>
-            </Link>
-
-            <Link
-              to="/staff/inventory"
-              className="hairline-card flex flex-col justify-between p-5 transition hover:border-[var(--ink)]"
-            >
-              <Boxes className="h-6 w-6 text-[var(--ink)]" />
-              <div className="mt-4">
-                <p className="font-mono text-xs text-[var(--slate-muted)]">S16–S17</p>
-                <h2 className="font-display text-lg font-bold">Kho FEFO</h2>
-                <p className="mt-1 text-xs text-[var(--slate-muted)]">
-                  Theo dõi lô, hạn dùng và tạo phiếu nhập kho.
-                </p>
-              </div>
-            </Link>
-
-            <Link
-              to="/staff/catalog"
-              className="hairline-card flex flex-col justify-between p-5 transition hover:border-[var(--ink)]"
-            >
-              <UtensilsCrossed className="h-6 w-6 text-[var(--ink)]" />
-              <div className="mt-4">
-                <p className="font-mono text-xs text-[var(--slate-muted)]">
-                  S12–S13
-                </p>
-                <h2 className="font-display text-lg font-bold">Quản lý Menu</h2>
-                <p className="mt-1 text-xs text-[var(--slate-muted)]">
-                  Thêm món, ảnh, size, giá bán và nhóm tùy chọn.
-                </p>
-              </div>
-            </Link>
-
-            <Link
-              to="/staff/inventory/items"
-              className="hairline-card flex flex-col justify-between p-5 transition hover:border-[var(--ink)]"
-            >
-              <Package className="h-6 w-6 text-[var(--ink)]" />
-              <div className="mt-4">
-                <p className="font-mono text-xs text-[var(--slate-muted)]">
-                  S15–S16
-                </p>
-                <h2 className="font-display text-lg font-bold">
-                  Danh mục nguyên liệu
-                </h2>
-                <p className="mt-1 text-xs text-[var(--slate-muted)]">
-                  Quản lý SKU, đơn vị và xem tồn kho theo lô FEFO.
-                </p>
-              </div>
-            </Link>
-
-            <Link
-              to="/staff/suppliers"
-              className="hairline-card flex flex-col justify-between p-5 transition hover:border-[var(--ink)]"
-            >
-              <Truck className="h-6 w-6 text-[var(--ink)]" />
-              <div className="mt-4">
-                <p className="font-mono text-xs text-[var(--slate-muted)]">
-                  S17
-                </p>
-                <h2 className="font-display text-lg font-bold">
-                  Nhà cung cấp
-                </h2>
-                <p className="mt-1 text-xs text-[var(--slate-muted)]">
-                  Hồ sơ đối tác và lịch sử phiếu nhập hàng.
-                </p>
-              </div>
-            </Link>
-
-            <Link
-              to="/staff/reports"
-              className="hairline-card flex flex-col justify-between p-5 transition hover:border-[var(--ink)]"
-            >
-              <BarChart3 className="h-6 w-6 text-[var(--ink)]" />
-              <div className="mt-4">
-                <p className="font-mono text-xs text-[var(--slate-muted)]">S36–S37</p>
-                <h2 className="font-display text-lg font-bold">Báo cáo</h2>
-                <p className="mt-1 text-xs text-[var(--slate-muted)]">
-                  Doanh thu thuần, tiền nhận trước, giá vốn (COGS) & lợi nhuận gộp.
-                </p>
-              </div>
-            </Link>
-
-            <Link
-              to="/staff/tables"
-              className="hairline-card flex flex-col justify-between p-5 transition hover:border-[var(--ink)]"
-            >
-              <LayoutGrid className="h-6 w-6 text-[var(--ink)]" />
-              <div className="mt-4">
-                <p className="font-mono text-xs text-[var(--slate-muted)]">S12</p>
-                <h2 className="font-display text-lg font-bold">Bàn & QR</h2>
-                <p className="mt-1 text-xs text-[var(--slate-muted)]">
-                  Mở phiên, chuyển bàn và đóng phiên 8 bàn ăn.
-                </p>
-              </div>
-            </Link>
-
-            <Link
-              to="/staff/promotions"
-              className="hairline-card flex flex-col justify-between p-5 transition hover:border-[var(--ink)]"
-            >
-              <Tag className="h-6 w-6 text-[var(--ink)]" />
-              <div className="mt-4">
-                <p className="font-mono text-xs text-[var(--slate-muted)]">S30</p>
-                <h2 className="font-display text-lg font-bold">Khuyến mãi</h2>
-                <p className="mt-1 text-xs text-[var(--slate-muted)]">
-                  Quản lý mã giảm giá & lượt sử dụng.
-                </p>
-              </div>
-            </Link>
+              return (
+                <Link
+                  key={card.to}
+                  to={card.to}
+                  className="hairline-card flex flex-col justify-between p-5 transition hover:border-[var(--ink)]"
+                >
+                  <Icon className="h-6 w-6 text-[var(--ink)]" />
+                  <div className="mt-4">
+                    <h2 className="font-display text-lg font-bold">
+                      {card.title}
+                    </h2>
+                    <p className="mt-1 text-xs text-[var(--slate-muted)]">
+                      {description}
+                    </p>
+                  </div>
+                </Link>
+              );
+            })}
           </div>
-        </div>
-      )}
+        );
+      }}
     </StaffShell>
   );
 }

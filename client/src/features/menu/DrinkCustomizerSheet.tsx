@@ -186,7 +186,7 @@ export function DrinkCustomizerSheet({
 
         <div className="flex items-start justify-between gap-4 border-b border-[var(--hairline)] pb-4">
           <div>
-            <p className="eyebrow">M01 · TÙY CHỈNH MÓN</p>
+            <p className="eyebrow">TÙY CHỈNH MÓN</p>
             <h2
               id="customizer-title"
               className="mt-1 font-display text-xl font-bold"

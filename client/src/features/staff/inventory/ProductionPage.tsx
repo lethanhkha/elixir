@@ -15,7 +15,7 @@ export function ProductionPage() {
   });
 
   return (
-    <StaffShell title="S21 · Sổ Mẻ Sơ Chế">
+    <StaffShell title="Sổ Mẻ Sơ Chế" allowedRoles={["INVENTORY", "MANAGER", "OWNER"]}>
       {({ me }) => {
         const allowed = me.user.roles.some((r) =>
           ["INVENTORY", "MANAGER", "OWNER"].includes(r),

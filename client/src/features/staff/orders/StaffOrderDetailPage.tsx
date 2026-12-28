@@ -161,7 +161,7 @@ export function StaffOrderDetailPage() {
   });
 
   return (
-    <StaffShell title="S05 · Chi tiết đơn hàng">
+    <StaffShell title="Chi tiết đơn hàng" allowedRoles={["CASHIER", "MANAGER", "OWNER"]}>
       {({ me }) => {
         const isManager = me.user.roles.some(
           (r) => r === "MANAGER" || r === "OWNER",
@@ -273,7 +273,7 @@ export function StaffOrderDetailPage() {
                               to={`/staff/trace/${u.id}`}
                               className="border border-[var(--ink)] px-2 py-1 text-[var(--ink)]"
                             >
-                              Truy vết S40
+                              Truy vết nguồn gốc
                             </Link>
                           </div>
                         )}

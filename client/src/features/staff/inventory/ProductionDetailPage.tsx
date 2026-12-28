@@ -22,8 +22,9 @@ export function ProductionDetailPage() {
   return (
     <StaffShell
       title={
-        isNew ? "S22 · Tạo Mẻ Sơ Chế" : "S22 · Chi Tiết Mẻ Sơ Chế"
+        isNew ? "Tạo Mẻ Sơ Chế" : "Chi Tiết Mẻ Sơ Chế"
       }
+      allowedRoles={["INVENTORY", "MANAGER", "OWNER"]}
     >
       {({ me }) => {
         const allowed = me.user.roles.some((r) =>

@@ -10,22 +10,20 @@ async function loginStaffUi(page: import("@playwright/test").Page, login: string
   await page.waitForURL(/\/staff(?!\/login)/);
 }
 
-test.describe("Phase 11 — Full 7-Role Production Verification", () => {
-  test("Guest sees C01 with zero demo banner, real images, C02 deep-link, and X02 404", async ({
+test.describe("Full 7-Role Production Verification", () => {
+  test("Guest sees home with zero demo banner, real images, and 404 page", async ({
     page,
   }) => {
     await page.goto("/");
     await expect(page.locator("body")).not.toContainText("BẢN THỬ NGHIỆM");
     await expect(page.locator("body")).not.toContainText("Dữ liệu demo cục bộ");
 
-    // Verify studio images load without broken naturalWidth
     const imgs = page.locator('img[src^="/images/"]');
     const imgCount = await imgs.count();
     expect(imgCount).toBeGreaterThan(0);
 
-    // 404 page renders cleanly
     await page.goto("/non-existent-elixir-route");
-    await expect(page.locator("body")).toContainText("X02 · 404");
+    await expect(page.locator("body")).toContainText("LỖI 404");
   });
 
   test("Owner accesses team RBAC; Manager accesses catalog, customers, audit, settings, and all 5 reports", async ({
@@ -33,52 +31,61 @@ test.describe("Phase 11 — Full 7-Role Production Verification", () => {
   }) => {
     await loginStaffUi(page, "owner");
     await page.goto("/staff/team");
-    await expect(page.locator("body")).toContainText("S32 · Nhân sự & phân quyền");
+    await expect(page.locator("body")).toContainText("Nhân sự & phân quyền");
     await expect(page.locator("body")).toContainText("owner");
 
     await page.goto("/staff/catalog");
     await expect(page.locator("body")).toContainText("Trà xoài");
 
     await page.goto("/staff/customers");
-    await expect(page.locator("body")).toContainText("S28 · Thành viên");
+    await expect(page.locator("body")).toContainText("Thành viên");
 
     await page.goto("/staff/audit");
-    await expect(page.locator("body")).toContainText("S34 · Nhật ký thao tác");
+    await expect(page.locator("body")).toContainText("Nhật ký thao tác");
 
     await page.goto("/staff/settings");
-    await expect(page.locator("body")).toContainText("S35 · Cấu hình cửa hàng");
+    await expect(page.locator("body")).toContainText("Cấu hình cửa hàng");
 
     for (const [url, marker] of [
-      ["/staff/reports/sales", "S36 · Báo cáo bán hàng"],
-      ["/staff/reports/costs", "S37 · Giá vốn & lợi nhuận gộp"],
-      ["/staff/reports/inventory", "S38 · Hao hụt & kiểm kê"],
-      ["/staff/reports/shifts", "S39 · Báo cáo ca & dòng tiền"],
-      ["/staff/reports/trace", "S40 · Truy vết con số"],
+      ["/staff/reports/sales", "Báo cáo bán hàng"],
+      ["/staff/reports/costs", "Giá vốn & lợi nhuận gộp"],
+      ["/staff/reports/inventory", "Hao hụt & kiểm kê"],
+      ["/staff/reports/shifts", "Báo cáo ca & dòng tiền"],
+      ["/staff/reports/trace", "Truy vết con số"],
     ] as const) {
       await page.goto(url);
       await expect(page.locator("body")).toContainText(marker);
     }
   });
 
-  test("Inventory, Cashier, and Barista see permitted screens and Barista gets 403 on /staff/team", async ({
+  test("Each role only sees permitted hub cards; Barista gets 403 on /staff/team", async ({
     page,
   }) => {
     // Inventory
     await loginStaffUi(page, "inventory");
+    await expect(page.locator("main")).toContainText("Kho FEFO");
+    await expect(page.locator("main")).not.toContainText("POS Tại Quầy");
+    await expect(page.locator("main")).not.toContainText("Nhân sự & Phân quyền");
     await page.goto("/staff/inventory/items");
-    await expect(page.locator("body")).toContainText("S15");
+    await expect(page.locator("body")).toContainText("Danh mục nguyên liệu");
     await page.goto("/staff/suppliers");
-    await expect(page.locator("body")).toContainText("S17");
+    await expect(page.locator("body")).toContainText("Nhà cung cấp & phiếu nhập");
     await page.goto("/staff/inventory/ledger");
-    await expect(page.locator("body")).toContainText("S27");
+    await expect(page.locator("body")).toContainText("Sổ Biến Động Kho");
 
-    // Barista -> KDS ok, /staff/team redirected to /403 (X01)
+    // Barista -> only sees KDS on hub, redirected to /403 on /staff/team
     await page.context().clearCookies();
     await loginStaffUi(page, "barista");
+    await expect(page.locator("main")).toContainText("KDS Pha chế");
+    await expect(page.locator("main")).not.toContainText("Báo cáo");
+    await expect(page.locator("main")).not.toContainText("Nhân sự & Phân quyền");
+    await expect(page.locator("main")).not.toContainText("Quản lý Menu");
+    await expect(page.locator("main")).not.toContainText("POS Tại Quầy");
+
     await page.goto("/staff/kds");
     await expect(page.locator("body")).toContainText("KDS");
     await page.goto("/staff/team");
     await expect(page).toHaveURL(/\/403/);
-    await expect(page.locator("body")).toContainText("X01 · 403");
+    await expect(page.locator("body")).toContainText("LỖI 403");
   });
 });

@@ -175,7 +175,8 @@ export function RecipeEditorPage() {
 
   return (
     <StaffShell
-      title={`S14 · Công thức & phiên bản${detail ? ` · ${detail.productName}` : ""}`}
+      title={`Công thức & phiên bản${detail ? ` · ${detail.productName}` : ""}`}
+      allowedRoles={["MANAGER", "OWNER"]}
     >
       {({ me }) => {
         const allowed = me.user.roles.some(

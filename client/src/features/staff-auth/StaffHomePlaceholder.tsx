@@ -59,7 +59,7 @@ export function StaffHomePlaceholder() {
           <div>
             <div className="flex items-center gap-2">
               <span className="h-2.5 w-2.5 rounded-full bg-[var(--lime)]" />
-              <p className="eyebrow">S02 · TỔNG QUAN NỘI BỘ (PHIÊN A1)</p>
+              <p className="eyebrow">TỔNG QUAN NỘI BỘ</p>
             </div>
             <h1 className="mt-1 font-display text-2xl font-extrabold">
               Xin chào, {me?.displayName}
@@ -84,7 +84,7 @@ export function StaffHomePlaceholder() {
           <div className="hairline-card p-5">
             <p className="eyebrow">GIAI ĐOẠN TIẾP THEO · A2</p>
             <h2 className="mt-1 font-display text-lg font-bold">
-              POS Multi-tab (S03) & KDS (S07)
+              POS Đa Tab &amp; KDS Pha chế
             </h2>
             <p className="mt-1.5 text-xs text-[var(--slate-muted)]">
               Sẽ được nối trực tiếp ở Giai đoạn 2 (Lát cắt A2) trên cùng phiên xác thực và DB PostgreSQL 16 này.

@@ -1,12 +1,12 @@
 import { Link, useLocation } from "react-router-dom";
 
 const SUITE_LINKS = [
-  { to: "/staff/inventory", label: "Tổng quan kho (S18)", end: true },
-  { to: "/staff/inventory/receipts", label: "Phiếu nhập (S19–S20)" },
-  { to: "/staff/inventory/production", label: "Sơ chế (S21–S22)" },
-  { to: "/staff/inventory/waste", label: "Hủy hàng (S23–S24)" },
-  { to: "/staff/inventory/counts", label: "Kiểm kê (S25–S26)" },
-  { to: "/staff/inventory/ledger", label: "Sổ biến động (S27)" },
+  { to: "/staff/inventory", label: "Tổng quan kho", end: true },
+  { to: "/staff/inventory/receipts", label: "Phiếu nhập" },
+  { to: "/staff/inventory/production", label: "Sơ chế" },
+  { to: "/staff/inventory/waste", label: "Hủy hàng" },
+  { to: "/staff/inventory/counts", label: "Kiểm kê" },
+  { to: "/staff/inventory/ledger", label: "Sổ biến động" },
 ];
 
 export function InventorySuiteNav() {

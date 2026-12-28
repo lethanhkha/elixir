@@ -56,7 +56,7 @@ export function StaffLoginPage() {
 
       <main className="mx-auto max-w-md px-4 py-12">
         <div className="hairline-card p-6 sm:p-8">
-          <p className="eyebrow">S01 · CỔNG NỘI BỘ</p>
+          <p className="eyebrow">CỔNG NỘI BỘ</p>
           <h1 className="mt-1 font-display text-2xl font-extrabold">
             Đăng nhập nhân viên<span className="text-[var(--coral)]">.</span>
           </h1>

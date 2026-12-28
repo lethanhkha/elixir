@@ -8,11 +8,11 @@ import { StaffShell } from "../StaffShell";
 
 function ReportsNav() {
   const items = [
-    { to: "/staff/reports/sales", label: "S36 · Bán hàng" },
-    { to: "/staff/reports/costs", label: "S37 · Giá vốn" },
-    { to: "/staff/reports/inventory", label: "S38 · Hao hụt" },
-    { to: "/staff/reports/shifts", label: "S39 · Ca & tiền" },
-    { to: "/staff/reports/trace", label: "S40 · Truy vết" },
+    { to: "/staff/reports/sales", label: "Bán hàng" },
+    { to: "/staff/reports/costs", label: "Giá vốn" },
+    { to: "/staff/reports/inventory", label: "Hao hụt" },
+    { to: "/staff/reports/shifts", label: "Ca & tiền" },
+    { to: "/staff/reports/trace", label: "Truy vết" },
   ];
   return (
     <nav className="mb-5 flex flex-wrap gap-1 border-b border-[var(--hairline)] pb-3">
@@ -118,7 +118,7 @@ export function SalesReportPage() {
 
   return (
     <StaffShell
-      title="S36 · Báo cáo bán hàng"
+      title="Báo cáo bán hàng"
       allowedRoles={["MANAGER", "OWNER"]}
     >
       {() => (
@@ -179,7 +179,7 @@ export function CostsReportPage() {
 
   return (
     <StaffShell
-      title="S37 · Giá vốn & lợi nhuận gộp"
+      title="Giá vốn & lợi nhuận gộp"
       allowedRoles={["MANAGER", "OWNER"]}
     >
       {() => (
@@ -227,7 +227,7 @@ export function CostsReportPage() {
                 to="/staff/reports/trace"
                 className="inline-block border border-[var(--ink)] px-4 py-2 text-xs font-semibold uppercase tracking-wider"
               >
-                Mở truy vết con số (S40) →
+                Mở truy vết con số →
               </Link>
             </div>
           )}
@@ -257,7 +257,7 @@ export function InventoryReportPage() {
 
   return (
     <StaffShell
-      title="S38 · Hao hụt & kiểm kê"
+      title="Hao hụt & kiểm kê"
       allowedRoles={["MANAGER", "OWNER"]}
     >
       {() => (
@@ -319,7 +319,7 @@ export function ShiftsReportPage() {
 
   return (
     <StaffShell
-      title="S39 · Báo cáo ca & dòng tiền"
+      title="Báo cáo ca & dòng tiền"
       allowedRoles={["MANAGER", "OWNER"]}
     >
       {() => (
@@ -389,7 +389,7 @@ export function TraceExplorerPage() {
 
   return (
     <StaffShell
-      title="S40 · Truy vết con số"
+      title="Truy vết con số"
       allowedRoles={["MANAGER", "OWNER"]}
     >
       {() => (

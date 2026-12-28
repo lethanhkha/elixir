@@ -13,17 +13,17 @@ test.describe("Elixir Release B — Production, Waste, Stock Count, Loss Reports
 
     // 2. Production batch (S19) from LOT-MANGO-01
     await page.goto("/staff/inventory");
-    await page.getByRole("button", { name: /Sơ chế \(S19\)/i }).click();
+    await page.getByRole("button", { name: /^Sơ chế$/i }).click();
     await page.getByRole("button", { name: "Chốt mẻ sơ chế" }).click();
     await expect(page.getByText(/Đã ghi mẻ sơ chế/i)).toBeVisible();
 
     // 3. Waste (S20)
-    await page.getByRole("button", { name: /Hủy hàng \(S20\)/i }).click();
+    await page.getByRole("button", { name: /^Hủy hàng$/i }).click();
     await page.getByRole("button", { name: /Duyệt & Hủy nguyên liệu/i }).click();
     await expect(page.getByText(/Đã hủy/i)).toBeVisible();
 
     // 4. Stock count lock -> submit -> post (S21-S22)
-    await page.getByRole("button", { name: /Kiểm kê \(S21–S22\)/i }).click();
+    await page.getByRole("button", { name: /^Kiểm kê$/i }).click();
     await page.getByRole("button", { name: "Bắt đầu kiểm kê" }).click();
     await expect(page.getByText(/Đã khóa lô & bắt đầu phiên kiểm kê/i)).toBeVisible();
     await page.getByRole("button", { name: "Gửi số đếm" }).first().click();
@@ -41,8 +41,8 @@ test.describe("Elixir Release B — Production, Waste, Stock Count, Loss Reports
     const firstOrderLink = page.locator("a[href^='/staff/orders/']").first();
     await expect(firstOrderLink).toBeVisible();
     await firstOrderLink.click();
-    await page.getByRole("link", { name: "Truy vết S40" }).first().click();
+    await page.getByRole("link", { name: "Truy vết nguồn gốc" }).first().click();
     await expect(page).toHaveURL(/\/staff\/trace\/[0-9a-f-]+$/);
-    await expect(page.getByRole("heading", { level: 1 })).toContainText("S40");
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("Truy Vết");
   });
 });

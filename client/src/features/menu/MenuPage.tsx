@@ -128,7 +128,7 @@ export function MenuPage() {
 
       <main className="mx-auto max-w-4xl px-4 pb-28 pt-6">
         <div className="border-b border-[var(--hairline)] pb-4">
-          <p className="eyebrow">C02 · MENU ĐỒ UỐNG</p>
+          <p className="eyebrow">MENU ĐỒ UỐNG</p>
           <h1 className="mt-1 font-display text-3xl font-extrabold">
             Chọn món tại Elixir<span className="text-[var(--coral)]">.</span>
           </h1>

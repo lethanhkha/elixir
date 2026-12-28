@@ -146,7 +146,7 @@ export function PosPage() {
   };
 
   return (
-    <StaffShell title="S03 · POS Đa Tab Tại Quầy">
+    <StaffShell title="POS Đa Tab Tại Quầy" allowedRoles={["CASHIER", "MANAGER", "OWNER"]}>
       {({ activeShift }) => (
         <div className="space-y-4">
           {!activeShift && (

@@ -128,7 +128,7 @@ export function KdsQueuePage() {
   const products = productsQuery.data ?? [];
 
   return (
-    <StaffShell title="S07 · KDS Hàng Đợi Pha Chế">
+    <StaffShell title="KDS Hàng Đợi Pha Chế" allowedRoles={["BARISTA", "MANAGER", "OWNER"]}>
       {() => (
         <div className="space-y-4">
           {successMsg && (

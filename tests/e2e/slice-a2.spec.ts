@@ -19,7 +19,7 @@ test.describe("Elixir Slice A2 — Full Customer -> POS Multi-tab -> KDS -> Shif
 
       await staffPage.goto("/staff/shifts");
       await expect(
-        staffPage.getByRole("heading", { name: /S08/i }),
+        staffPage.getByRole("heading", { name: /Quản Lý Ca/i }),
       ).toBeVisible();
       const openBtn = staffPage.getByRole("button", { name: "Mở ca ngay" });
       if (await openBtn.isVisible().catch(() => false)) {

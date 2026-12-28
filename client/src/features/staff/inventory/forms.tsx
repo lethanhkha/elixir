@@ -221,7 +221,7 @@ export function ProductionBatchForm() {
   return (
     <section className="space-y-3 border border-[var(--hairline-strong)] bg-[var(--cream-raised)] p-5">
       <h2 className="text-xs font-bold uppercase tracking-wider">
-        Tạo mẻ sơ chế mới (S19)
+        Tạo mẻ sơ chế mới
       </h2>
       {errorMsg && (
         <div className="border border-[var(--coral)] bg-[var(--coral)]/10 p-2 text-xs text-[var(--coral)]">
@@ -349,7 +349,7 @@ export function WasteForm() {
   return (
     <section className="max-w-md space-y-3 border border-[var(--hairline-strong)] bg-[var(--cream-raised)] p-5">
       <h2 className="text-xs font-bold uppercase tracking-wider">
-        Hủy nguyên liệu hư hỏng (S20)
+        Hủy nguyên liệu hư hỏng
       </h2>
       {errorMsg && (
         <div className="border border-[var(--coral)] bg-[var(--coral)]/10 p-2 text-xs text-[var(--coral)]">

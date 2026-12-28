@@ -47,7 +47,7 @@ export function InventoryLedgerPage() {
   const rows = ledgerQuery.data ?? [];
 
   return (
-    <StaffShell title="S27 · Sổ Biến Động Kho">
+    <StaffShell title="Sổ Biến Động Kho" allowedRoles={["INVENTORY", "MANAGER", "OWNER"]}>
       {({ me }) => {
         const allowed = me.user.roles.some((r) =>
           ["INVENTORY", "MANAGER", "OWNER"].includes(r),

@@ -32,7 +32,7 @@ export function ShiftClosePage() {
   });
 
   return (
-    <StaffShell title="S09 · Đối Chiếu & Đóng Ca">
+    <StaffShell title="Đối Chiếu & Đóng Ca" allowedRoles={["CASHIER", "MANAGER", "OWNER"]}>
       {({ me, activeShift }) => {
         if (!activeShift || activeShift.id !== id) {
           return (

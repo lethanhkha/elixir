@@ -76,7 +76,7 @@ export function PaymentStatusPage() {
             ELIXIR
           </Link>
           <span className="font-mono text-xs uppercase tracking-widest text-[var(--slate-muted)]">
-            C05 · Thanh toán
+            Thanh toán
           </span>
         </div>
       </header>
