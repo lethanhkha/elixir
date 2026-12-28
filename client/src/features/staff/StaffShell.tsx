@@ -3,19 +3,126 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { LogOut } from "lucide-react";
 import type { ReactNode } from "react";
 import { useEffect } from "react";
-import { Link, NavLink, useNavigate } from "react-router-dom";
+import { Link, NavLink, Navigate, useNavigate } from "react-router-dom";
 import { apiFetch, setCsrfToken } from "../../lib/api";
 import { fetchStaffMe, staffFetch } from "../../lib/staffApi";
 
 interface StaffShellProps {
   title: string;
+  allowedRoles?: string[];
   children: (ctx: {
     me: StaffMeResponse;
     activeShift: ShiftSummary | null;
   }) => ReactNode;
 }
 
-export function StaffShell({ title, children }: StaffShellProps) {
+interface NavDef {
+  to: string;
+  label: string;
+  end: boolean;
+  roles: string[];
+}
+
+const ALL_NAV_ITEMS: NavDef[] = [
+  {
+    to: "/staff",
+    label: "Tổng quan",
+    end: true,
+    roles: ["OWNER", "MANAGER", "CASHIER", "BARISTA", "INVENTORY"],
+  },
+  {
+    to: "/staff/pos",
+    label: "POS",
+    end: false,
+    roles: ["OWNER", "MANAGER", "CASHIER"],
+  },
+  {
+    to: "/staff/orders",
+    label: "Đơn hàng",
+    end: false,
+    roles: ["OWNER", "MANAGER", "CASHIER"],
+  },
+  {
+    to: "/staff/kds",
+    label: "KDS",
+    end: false,
+    roles: ["OWNER", "MANAGER", "BARISTA"],
+  },
+  {
+    to: "/staff/tables",
+    label: "Bàn QR",
+    end: false,
+    roles: ["OWNER", "MANAGER", "CASHIER"],
+  },
+  {
+    to: "/staff/payments",
+    label: "Thanh toán",
+    end: false,
+    roles: ["OWNER", "MANAGER", "CASHIER"],
+  },
+  {
+    to: "/staff/shifts",
+    label: "Ca làm",
+    end: false,
+    roles: ["OWNER", "MANAGER", "CASHIER"],
+  },
+  {
+    to: "/staff/approvals",
+    label: "Phê duyệt",
+    end: false,
+    roles: ["OWNER", "MANAGER"],
+  },
+  {
+    to: "/staff/catalog",
+    label: "Menu",
+    end: false,
+    roles: ["OWNER", "MANAGER"],
+  },
+  {
+    to: "/staff/inventory",
+    label: "Kho",
+    end: false,
+    roles: ["OWNER", "MANAGER", "INVENTORY"],
+  },
+  {
+    to: "/staff/customers",
+    label: "Thành viên",
+    end: false,
+    roles: ["OWNER", "MANAGER"],
+  },
+  {
+    to: "/staff/promotions",
+    label: "Khuyến mãi",
+    end: false,
+    roles: ["OWNER", "MANAGER", "CASHIER"],
+  },
+  {
+    to: "/staff/reports/sales",
+    label: "Báo cáo",
+    end: false,
+    roles: ["OWNER", "MANAGER"],
+  },
+  {
+    to: "/staff/team",
+    label: "Nhân sự",
+    end: false,
+    roles: ["OWNER"],
+  },
+  {
+    to: "/staff/audit",
+    label: "Nhật ký",
+    end: false,
+    roles: ["OWNER", "MANAGER"],
+  },
+  {
+    to: "/staff/settings",
+    label: "Cấu hình",
+    end: false,
+    roles: ["OWNER", "MANAGER"],
+  },
+];
+
+export function StaffShell({ title, allowedRoles, children }: StaffShellProps) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
@@ -57,30 +164,26 @@ export function StaffShell({ title, children }: StaffShellProps) {
   }
 
   const me = meQuery.data;
-  const activeShift = shiftQuery.data ?? null;
+  const userRoles = me.user.roles;
 
-  const navItems = [
-    { to: "/staff", label: "Tổng quan", end: true },
-    { to: "/staff/pos", label: "POS", end: false },
-    { to: "/staff/orders", label: "Đơn hàng", end: false },
-    { to: "/staff/kds", label: "KDS Pha chế", end: false },
-    { to: "/staff/tables", label: "Bàn QR", end: false },
-    { to: "/staff/shifts", label: "Ca làm việc", end: false },
-    { to: "/staff/payments", label: "Thanh toán", end: false },
-    { to: "/staff/approvals", label: "Phê duyệt", end: false },
-    { to: "/staff/catalog", label: "Menu", end: false },
-    { to: "/staff/inventory", label: "Kho FEFO", end: false },
-    { to: "/staff/inventory/items", label: "Nguyên liệu", end: false },
-    { to: "/staff/suppliers", label: "Nhà cung cấp", end: false },
-    { to: "/staff/promotions", label: "Khuyến mãi", end: false },
-    { to: "/staff/reports", label: "Báo cáo", end: false },
-  ];
+  if (
+    allowedRoles &&
+    allowedRoles.length > 0 &&
+    !userRoles.some((r) => allowedRoles.includes(r))
+  ) {
+    return <Navigate to="/403" replace />;
+  }
+
+  const activeShift = shiftQuery.data ?? null;
+  const navItems = ALL_NAV_ITEMS.filter((item) =>
+    item.roles.some((r) => (userRoles as string[]).includes(r)),
+  );
 
   return (
     <div className="min-h-screen bg-[var(--cream)] text-[var(--ink)]">
       <header className="sticky top-0 z-30 border-b border-[var(--hairline-strong)] bg-[var(--ink)] text-[var(--cream)]">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-2.5">
-          <div className="flex items-center gap-5">
+          <div className="flex flex-wrap items-center gap-4">
             <Link
               to="/staff"
               className="font-display text-base font-extrabold tracking-tight"
@@ -94,7 +197,7 @@ export function StaffShell({ title, children }: StaffShellProps) {
                   to={item.to}
                   end={item.end}
                   className={({ isActive }) =>
-                    `px-3 py-1.5 text-xs font-semibold uppercase tracking-wider transition ${
+                    `px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider transition ${
                       isActive
                         ? "bg-[var(--lime)] text-[var(--ink)]"
                         : "text-[var(--cream)]/80 hover:bg-[var(--cream)]/10"
@@ -107,7 +210,7 @@ export function StaffShell({ title, children }: StaffShellProps) {
             </nav>
           </div>
 
-          <div className="flex items-center gap-4 text-xs">
+          <div className="flex items-center gap-3 text-xs">
             <Link
               to="/staff/shifts"
               className="inline-flex items-center gap-2 border border-[var(--cream)]/20 px-2.5 py-1"
@@ -118,7 +221,9 @@ export function StaffShell({ title, children }: StaffShellProps) {
                 }`}
               />
               <span>
-                {activeShift ? `Ca mở · ${activeShift.registerCode}` : "Chưa mở ca"}
+                {activeShift
+                  ? `Ca mở · ${activeShift.registerCode}`
+                  : "Chưa mở ca"}
               </span>
             </Link>
 
@@ -142,7 +247,7 @@ export function StaffShell({ title, children }: StaffShellProps) {
         <div className="mb-5 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--hairline)] pb-3">
           <h1 className="font-display text-xl font-bold">{title}</h1>
           <span className="font-mono text-xs text-[var(--slate-muted)]">
-            Vai trò: {me.user.roles.join(", ")}
+            Vai trò: {userRoles.join(", ")}
           </span>
         </div>
 

@@ -7,7 +7,21 @@ import { MenuPage } from "../features/menu/MenuPage";
 import { OrderTrackingPage } from "../features/orders/OrderTrackingPage";
 import { PaymentStatusPage } from "../features/orders/PaymentStatusPage";
 import { MockGatewayPage } from "../features/orders/MockGatewayPage";
-import { MemberPortalPage } from "../features/member/MemberPortalPage";
+import {
+  AccountDrinksPage,
+  AccountLoginPage,
+  AccountOrdersPage,
+  AccountPointsPage,
+  AccountProfilePage,
+  AccountRecoverPage,
+  AccountRegisterPage,
+} from "../features/account/AccountPages";
+import {
+  AppErrorBoundary,
+  ForbiddenPage,
+  NotFoundPage,
+  ServiceUnavailablePage,
+} from "../features/system/SystemErrorPages";
 import { TableQrLandingPage } from "../features/tables/TableQrLandingPage";
 
 // Code-split internal staff bundle away from customer routes per 02-system-architecture.md
@@ -161,6 +175,66 @@ const InventoryLedgerPage = lazy(() =>
     default: m.InventoryLedgerPage,
   })),
 );
+const CustomersAdminPage = lazy(() =>
+  import("../features/staff/admin/AdminPages").then((m) => ({
+    default: m.CustomersAdminPage,
+  })),
+);
+const CustomerDetailPage = lazy(() =>
+  import("../features/staff/admin/AdminPages").then((m) => ({
+    default: m.CustomerDetailPage,
+  })),
+);
+const PromotionDetailPage = lazy(() =>
+  import("../features/staff/admin/AdminPages").then((m) => ({
+    default: m.PromotionDetailPage,
+  })),
+);
+const TeamAdminPage = lazy(() =>
+  import("../features/staff/admin/AdminPages").then((m) => ({
+    default: m.TeamAdminPage,
+  })),
+);
+const TeamMemberDetailPage = lazy(() =>
+  import("../features/staff/admin/AdminPages").then((m) => ({
+    default: m.TeamMemberDetailPage,
+  })),
+);
+const AuditLogPage = lazy(() =>
+  import("../features/staff/admin/AdminPages").then((m) => ({
+    default: m.AuditLogPage,
+  })),
+);
+const SettingsPage = lazy(() =>
+  import("../features/staff/admin/AdminPages").then((m) => ({
+    default: m.SettingsPage,
+  })),
+);
+const SalesReportPage = lazy(() =>
+  import("../features/staff/reports/ReportSuitePages").then((m) => ({
+    default: m.SalesReportPage,
+  })),
+);
+const CostsReportPage = lazy(() =>
+  import("../features/staff/reports/ReportSuitePages").then((m) => ({
+    default: m.CostsReportPage,
+  })),
+);
+const InventoryReportPage = lazy(() =>
+  import("../features/staff/reports/ReportSuitePages").then((m) => ({
+    default: m.InventoryReportPage,
+  })),
+);
+const ShiftsReportPage = lazy(() =>
+  import("../features/staff/reports/ReportSuitePages").then((m) => ({
+    default: m.ShiftsReportPage,
+  })),
+);
+const TraceExplorerPage = lazy(() =>
+  import("../features/staff/reports/ReportSuitePages").then((m) => ({
+    default: m.TraceExplorerPage,
+  })),
+);
 
 function StaffLoadingFallback() {
   return (
@@ -172,17 +246,28 @@ function StaffLoadingFallback() {
 
 export function AppRouter() {
   return (
-    <BrowserRouter>
-      <Routes>
-        <Route path="/" element={<HomePage />} />
-        <Route path="/menu" element={<MenuPage />} />
-        <Route path="/cart" element={<CartPage />} />
-        <Route path="/checkout" element={<CheckoutPage />} />
-        <Route path="/orders/:id/payment" element={<PaymentStatusPage />} />
-        <Route path="/orders/:id" element={<OrderTrackingPage />} />
-        <Route path="/mock-gateway/pay" element={<MockGatewayPage />} />
-        <Route path="/member" element={<MemberPortalPage />} />
-        <Route path="/table/:qrPublicId" element={<TableQrLandingPage />} />
+    <AppErrorBoundary>
+      <BrowserRouter>
+        <Routes>
+          <Route path="/" element={<HomePage />} />
+          <Route path="/menu" element={<MenuPage />} />
+          <Route path="/cart" element={<CartPage />} />
+          <Route path="/checkout" element={<CheckoutPage />} />
+          <Route path="/orders/:id/payment" element={<PaymentStatusPage />} />
+          <Route path="/orders/:id" element={<OrderTrackingPage />} />
+          <Route path="/mock-gateway/pay" element={<MockGatewayPage />} />
+          <Route path="/member" element={<Navigate to="/account" replace />} />
+          <Route path="/account/login" element={<AccountLoginPage />} />
+          <Route path="/account/register" element={<AccountRegisterPage />} />
+          <Route path="/account/recover" element={<AccountRecoverPage />} />
+          <Route path="/account" element={<AccountProfilePage />} />
+          <Route path="/account/orders" element={<AccountOrdersPage />} />
+          <Route path="/account/drinks" element={<AccountDrinksPage />} />
+          <Route path="/account/points" element={<AccountPointsPage />} />
+          <Route path="/table/:qrPublicId" element={<TableQrLandingPage />} />
+          <Route path="/403" element={<ForbiddenPage />} />
+          <Route path="/404" element={<NotFoundPage />} />
+          <Route path="/503" element={<ServiceUnavailablePage />} />
 
         <Route
           path="/staff/login"
@@ -409,6 +494,46 @@ export function AppRouter() {
           }
         />
         <Route
+          path="/staff/reports/sales"
+          element={
+            <Suspense fallback={<StaffLoadingFallback />}>
+              <SalesReportPage />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/staff/reports/costs"
+          element={
+            <Suspense fallback={<StaffLoadingFallback />}>
+              <CostsReportPage />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/staff/reports/inventory"
+          element={
+            <Suspense fallback={<StaffLoadingFallback />}>
+              <InventoryReportPage />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/staff/reports/shifts"
+          element={
+            <Suspense fallback={<StaffLoadingFallback />}>
+              <ShiftsReportPage />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/staff/reports/trace"
+          element={
+            <Suspense fallback={<StaffLoadingFallback />}>
+              <TraceExplorerPage />
+            </Suspense>
+          }
+        />
+        <Route
           path="/staff/trace/:unitId"
           element={
             <Suspense fallback={<StaffLoadingFallback />}>
@@ -425,6 +550,22 @@ export function AppRouter() {
           }
         />
         <Route
+          path="/staff/customers"
+          element={
+            <Suspense fallback={<StaffLoadingFallback />}>
+              <CustomersAdminPage />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/staff/customers/:id"
+          element={
+            <Suspense fallback={<StaffLoadingFallback />}>
+              <CustomerDetailPage />
+            </Suspense>
+          }
+        />
+        <Route
           path="/staff/promotions"
           element={
             <Suspense fallback={<StaffLoadingFallback />}>
@@ -432,8 +573,65 @@ export function AppRouter() {
             </Suspense>
           }
         />
-        <Route path="*" element={<Navigate to="/" replace />} />
+        <Route
+          path="/staff/promotions/new"
+          element={
+            <Suspense fallback={<StaffLoadingFallback />}>
+              <PromotionDetailPage />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/staff/promotions/:id"
+          element={
+            <Suspense fallback={<StaffLoadingFallback />}>
+              <PromotionDetailPage />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/staff/team"
+          element={
+            <Suspense fallback={<StaffLoadingFallback />}>
+              <TeamAdminPage />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/staff/team/new"
+          element={
+            <Suspense fallback={<StaffLoadingFallback />}>
+              <TeamMemberDetailPage />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/staff/team/:id"
+          element={
+            <Suspense fallback={<StaffLoadingFallback />}>
+              <TeamMemberDetailPage />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/staff/audit"
+          element={
+            <Suspense fallback={<StaffLoadingFallback />}>
+              <AuditLogPage />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/staff/settings"
+          element={
+            <Suspense fallback={<StaffLoadingFallback />}>
+              <SettingsPage />
+            </Suspense>
+          }
+        />
+        <Route path="*" element={<NotFoundPage />} />
       </Routes>
     </BrowserRouter>
+    </AppErrorBoundary>
   );
 }

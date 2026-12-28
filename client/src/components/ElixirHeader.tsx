@@ -50,7 +50,7 @@ export function ElixirHeader() {
             Menu
           </NavLink>
           <NavLink
-            to="/member"
+            to="/account"
             className={({ isActive }) =>
               `transition-colors ${
                 isActive

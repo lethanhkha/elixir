@@ -2,6 +2,12 @@ import crypto from "node:crypto";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import type pg from "pg";
+import {
+  createAuditAdminRoutes,
+  createCustomerAdminRoutes,
+  createSettingsAdminRoutes,
+  createTeamAdminRoutes,
+} from "./modules/admin/routes.js";
 import { createApprovalRoutes } from "./modules/approvals/routes.js";
 import {
   createStaffCatalogRoutes,
@@ -311,6 +317,34 @@ export function createApp(opts: CreateAppOptions) {
   app.route(
     "/api/v1/promotions",
     createPromotionRoutes({
+      db: opts.db,
+      sessionCookieName: opts.sessionCookieName,
+    }),
+  );
+  app.route(
+    "/api/v1/staff/customers",
+    createCustomerAdminRoutes({
+      db: opts.db,
+      sessionCookieName: opts.sessionCookieName,
+    }),
+  );
+  app.route(
+    "/api/v1/staff/team",
+    createTeamAdminRoutes({
+      db: opts.db,
+      sessionCookieName: opts.sessionCookieName,
+    }),
+  );
+  app.route(
+    "/api/v1/staff/audit",
+    createAuditAdminRoutes({
+      db: opts.db,
+      sessionCookieName: opts.sessionCookieName,
+    }),
+  );
+  app.route(
+    "/api/v1/staff/settings",
+    createSettingsAdminRoutes({
       db: opts.db,
       sessionCookieName: opts.sessionCookieName,
     }),

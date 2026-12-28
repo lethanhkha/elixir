@@ -134,9 +134,9 @@ export const loyaltyEntries = pgTable(
     accountId: uuid("account_id")
       .notNull()
       .references(() => loyaltyAccounts.id, { onDelete: "restrict" }),
-    orderId: uuid("order_id")
-      .notNull()
-      .references(() => orders.id, { onDelete: "restrict" }),
+    orderId: uuid("order_id").references(() => orders.id, {
+      onDelete: "restrict",
+    }),
     kind: loyaltyEntryKindEnum("kind").notNull(),
     signedPoints: integer("signed_points").notNull(),
     note: text("note"),
@@ -160,6 +160,21 @@ export const memberRecoveryCodes = pgTable("member_recovery_codes", {
     .references(() => users.id, { onDelete: "restrict" }),
   codeHash: text("code_hash").notNull().unique(),
   consumedAt: timestamp("consumed_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
+
+export const savedDrinks = pgTable("saved_drinks", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  customerId: uuid("customer_id")
+    .notNull()
+    .references(() => customers.id, { onDelete: "cascade" }),
+  label: text("label").notNull(),
+  productId: uuid("product_id").notNull(),
+  variantId: uuid("variant_id").notNull(),
+  optionValueIdsJson: text("option_value_ids_json").notNull().default("[]"),
+  note: text("note"),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),

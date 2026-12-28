@@ -74,7 +74,7 @@ export const LoyaltySummarySchema = z.object({
   entries: z.array(
     z.object({
       id: z.string().uuid(),
-      orderId: z.string().uuid(),
+      orderId: z.string().uuid().nullable(),
       kind: z.enum(["EARN", "REDEEM", "REVERSAL"]),
       signedPoints: z.number().int(),
       note: z.string().nullable(),

@@ -28,6 +28,22 @@ export function createPromotionRoutes(opts: {
     },
   );
 
+  router.get(
+    "/:id",
+    requireRoles(["CASHIER", "MANAGER", "OWNER"]),
+    async (c) => {
+      const all = await listPromotions(opts.db);
+      const found = all.find((p) => p.id === c.req.param("id"));
+      if (!found) {
+        return c.json(
+          { error: { code: "NOT_FOUND", message: "Không tìm thấy khuyến mãi." } },
+          404,
+        );
+      }
+      return c.json({ data: found });
+    },
+  );
+
   router.post(
     "/",
     requireCsrf(),

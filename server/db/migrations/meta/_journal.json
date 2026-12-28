@@ -50,6 +50,13 @@
       "when": 1798500000000,
       "tag": "0006_approvals_queue",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798600000000,
+      "tag": "0007_saved_drinks",
+      "breakpoints": true
     }
   ]
 }
