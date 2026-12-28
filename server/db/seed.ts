@@ -347,6 +347,164 @@ async function seed() {
             { sizeCode: "BOTTLE", label: "Chai 330ml", basePriceVnd: 35000n },
           ],
         },
+        {
+          code: "DRINK-PEACH-TEA",
+          categoryCode: "CAT-FRUIT-TEA",
+          name: "Trà đào cam sả",
+          description:
+            "Hồng trà ủ lạnh cùng đào ngâm giòn, sả đập dập và lát cam vàng thơm dịu.",
+          imageKey: "/images/products/tra-dao-cam-sa.jpg",
+          flavorTone: "citrus",
+          isConfigurable: true,
+          temporarilyUnavailable: false,
+          sortOrder: 11,
+          variants: [
+            { sizeCode: "M", label: "Size M", basePriceVnd: 39000n },
+            { sizeCode: "L", label: "Size L", basePriceVnd: 45000n },
+          ],
+        },
+        {
+          code: "DRINK-LYCHEE-TEA",
+          categoryCode: "CAT-FRUIT-TEA",
+          name: "Trà vải hoa nhài",
+          description:
+            "Trà lài Bảo Lộc thanh mát kết hợp vải thiều ngọt giòn và lá bạc hà tươi.",
+          imageKey: "/images/products/tra-vai-hoa-nhai.jpg",
+          flavorTone: "botanical",
+          isConfigurable: true,
+          temporarilyUnavailable: false,
+          sortOrder: 12,
+          variants: [
+            { sizeCode: "M", label: "Size M", basePriceVnd: 42000n },
+            { sizeCode: "L", label: "Size L", basePriceVnd: 48000n },
+          ],
+        },
+        {
+          code: "DRINK-BAC-XIU-SALT",
+          categoryCode: "CAT-COFFEE",
+          name: "Bạc xỉu kem muối",
+          description:
+            "Sữa tươi béo dịu hòa Robusta rang mộc, phủ lớp kem muối biển mịn mặn ngọt cân bằng.",
+          imageKey: "/images/products/bac-xiu-kem-muoi.jpg",
+          flavorTone: "espresso",
+          isConfigurable: true,
+          temporarilyUnavailable: false,
+          sortOrder: 13,
+          variants: [
+            { sizeCode: "M", label: "Size M", basePriceVnd: 42000n },
+            { sizeCode: "L", label: "Size L", basePriceVnd: 49000n },
+          ],
+        },
+        {
+          code: "DRINK-COCONUT-COFFEE",
+          categoryCode: "CAT-COFFEE",
+          name: "Cà phê cốt dừa",
+          description:
+            "Espresso đậm vị rót trên lớp cốt dừa xay đá mịn béo thơm đặc trưng.",
+          imageKey: "/images/products/ca-phe-cot-dua.jpg",
+          flavorTone: "espresso",
+          isConfigurable: true,
+          temporarilyUnavailable: false,
+          sortOrder: 14,
+          variants: [
+            { sizeCode: "M", label: "Size M", basePriceVnd: 45000n },
+            { sizeCode: "L", label: "Size L", basePriceVnd: 52000n },
+          ],
+        },
+        {
+          code: "DRINK-JUICE-CARROT-ORANGE",
+          categoryCode: "CAT-JUICE",
+          name: "Nước ép cam cà rốt mật ong",
+          description:
+            "Ép lạnh nguyên chất từ cam vàng mọng nước, cà rốt Đà Lạt và mật ong hoa cà phê.",
+          imageKey: "/images/products/nuoc-ep-cam-ca-rot.jpg",
+          flavorTone: "citrus",
+          isConfigurable: true,
+          temporarilyUnavailable: false,
+          sortOrder: 15,
+          variants: [
+            { sizeCode: "M", label: "Size M", basePriceVnd: 42000n },
+            { sizeCode: "L", label: "Size L", basePriceVnd: 49000n },
+          ],
+        },
+        {
+          code: "DRINK-JUICE-PINK-GUAVA",
+          categoryCode: "CAT-JUICE",
+          name: "Nước ép ổi hồng xí muội",
+          description:
+            "Ổi hồng chín tự nhiên ép lạnh giữ trọn hương thơm, điểm nhẹ vị xí muội chua mặn giải nhiệt.",
+          imageKey: "/images/products/nuoc-ep-oi-hong.jpg",
+          flavorTone: "botanical",
+          isConfigurable: true,
+          temporarilyUnavailable: false,
+          sortOrder: 16,
+          variants: [
+            { sizeCode: "M", label: "Size M", basePriceVnd: 40000n },
+            { sizeCode: "L", label: "Size L", basePriceVnd: 47000n },
+          ],
+        },
+        {
+          code: "DRINK-MATCHA-LATTE",
+          categoryCode: "CAT-SMOOTHIE",
+          name: "Matcha Latte đá",
+          description:
+            "Bột Matcha Uji đánh chổi Chasen thủ công phân tầng cùng sữa tươi thanh trùng mát lạnh.",
+          imageKey: "/images/products/matcha-latte.jpg",
+          flavorTone: "avocado",
+          isConfigurable: true,
+          temporarilyUnavailable: false,
+          sortOrder: 17,
+          variants: [
+            { sizeCode: "M", label: "Size M", basePriceVnd: 48000n },
+            { sizeCode: "L", label: "Size L", basePriceVnd: 55000n },
+          ],
+        },
+        {
+          code: "DRINK-SMOOTHIE-STRAWBERRY",
+          categoryCode: "CAT-SMOOTHIE",
+          name: "Sinh tố dâu tây sữa chua",
+          description:
+            "Dâu tây Đà Lạt tươi xay mịn cùng sữa chua Hy Lạp chua dịu, ngọt thanh tự nhiên.",
+          imageKey: "/images/products/sinh-to-dau-tay.jpg",
+          flavorTone: "citrus",
+          isConfigurable: true,
+          temporarilyUnavailable: false,
+          sortOrder: 18,
+          variants: [
+            { sizeCode: "M", label: "Size M", basePriceVnd: 48000n },
+            { sizeCode: "L", label: "Size L", basePriceVnd: 55000n },
+          ],
+        },
+        {
+          code: "DRINK-OOLONG-BOTTLE",
+          categoryCode: "CAT-BOTTLED",
+          name: "Trà Ô Long sữa đóng chai",
+          description:
+            "Trà Ô Long Đà Lạt rang nhẹ ủ lạnh hòa sữa tươi béo thanh, đóng chai thủy tinh 330ml.",
+          imageKey: "/images/products/tra-olong-sua-chai.jpg",
+          flavorTone: "espresso",
+          isConfigurable: false,
+          temporarilyUnavailable: false,
+          sortOrder: 19,
+          variants: [
+            { sizeCode: "BOTTLE", label: "Chai 330ml", basePriceVnd: 42000n },
+          ],
+        },
+        {
+          code: "DRINK-COLDBREW-BOTTLE",
+          categoryCode: "CAT-BOTTLED",
+          name: "Cold Brew nguyên bản đóng chai",
+          description:
+            "100% Arabica Cầu Đất ủ lạnh 18 giờ, vị chua thanh hương quả mọng, đóng chai 330ml.",
+          imageKey: "/images/products/cold-brew-chai.jpg",
+          flavorTone: "espresso",
+          isConfigurable: false,
+          temporarilyUnavailable: false,
+          sortOrder: 20,
+          variants: [
+            { sizeCode: "BOTTLE", label: "Chai 330ml", basePriceVnd: 45000n },
+          ],
+        },
       ];
 
       for (const p of productSeeds) {
