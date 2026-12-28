@@ -2,7 +2,9 @@ import type { PublicMenuResponse, PublicProduct } from "@elixir/contracts";
 import { formatVnd, normalizeVietnameseSearch } from "@elixir/domain";
 import { useQuery } from "@tanstack/react-query";
 import { Search, SlidersHorizontal, X } from "lucide-react";
-import { useMemo, useState } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { ElixirHeader } from "../../components/ElixirHeader";
 import { ProductImage } from "../../components/ProductImage";
 import { apiFetch } from "../../lib/api";
@@ -11,9 +13,15 @@ import { QuickCartBar } from "./QuickCartBar";
 import { useCartStore } from "./cartStore";
 
 export function MenuPage() {
+  const prefersReducedMotion = useReducedMotion() ?? false;
   const [searchQuery, setSearchQuery] = useState("");
   const [customizingProduct, setCustomizingProduct] =
     useState<PublicProduct | null>(null);
+  const [activeCategoryCode, setActiveCategoryCode] = useState<string | null>(
+    null,
+  );
+  const [searchParams, setSearchParams] = useSearchParams();
+  const productParam = searchParams.get("product");
   const cart = useCartStore();
 
   const { data: menu, isLoading, isError } = useQuery({
@@ -38,6 +46,60 @@ export function MenuPage() {
       }))
       .filter((cat) => cat.products.length > 0);
   }, [menu, normalizedQuery]);
+
+  // Auto-open M01 when arriving from a product link (?product=<id>)
+  useEffect(() => {
+    if (!menu || !productParam) return;
+    const match = menu.categories
+      .flatMap((cat) => cat.products)
+      .find((p) => p.id === productParam);
+    if (!match) return;
+    setCustomizingProduct((prev) => (prev?.id === match.id ? prev : match));
+  }, [menu, productParam]);
+
+  const closeCustomizer = useCallback(() => {
+    setCustomizingProduct(null);
+    if (searchParams.has("product")) {
+      const next = new URLSearchParams(searchParams);
+      next.delete("product");
+      setSearchParams(next, { replace: true });
+    }
+  }, [searchParams, setSearchParams]);
+
+  // Keep the active category highlight valid when the visible list changes
+  useEffect(() => {
+    if (filteredCategories.length === 0) return;
+    setActiveCategoryCode((prev) =>
+      prev && filteredCategories.some((cat) => cat.code === prev)
+        ? prev
+        : (filteredCategories[0]?.code ?? null),
+    );
+  }, [filteredCategories]);
+
+  // Scroll spy for the sticky category jump bar
+  useEffect(() => {
+    if (filteredCategories.length === 0) return;
+    if (typeof IntersectionObserver === "undefined") return;
+    const sections = filteredCategories
+      .map((cat) => document.getElementById(cat.code))
+      .filter((el): el is HTMLElement => el !== null);
+    if (sections.length === 0) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries
+          .filter((entry) => entry.isIntersecting)
+          .sort(
+            (a, b) =>
+              a.boundingClientRect.top - b.boundingClientRect.top,
+          );
+        if (visible[0]) setActiveCategoryCode(visible[0].target.id);
+      },
+      { rootMargin: "-180px 0px -55% 0px", threshold: 0 },
+    );
+    sections.forEach((section) => observer.observe(section));
+    return () => observer.disconnect();
+  }, [filteredCategories]);
 
   const handleQuickAdd = (product: PublicProduct) => {
     if (product.temporarilyUnavailable) return;
@@ -104,15 +166,41 @@ export function MenuPage() {
               aria-label="Nhảy nhanh nhóm đồ uống"
               className="mt-2.5 flex gap-2 overflow-x-auto pb-1"
             >
-              {menu.categories.map((cat) => (
-                <a
-                  key={cat.id}
-                  href={`#${cat.code}`}
-                  className="shrink-0 border border-[var(--hairline)] bg-[var(--cream)] px-3 py-1 text-xs font-semibold text-[var(--ink)] no-underline hover:bg-[var(--stone-tint)]"
-                >
-                  {cat.name}
-                </a>
-              ))}
+              {menu.categories.map((cat) => {
+                const isActive = activeCategoryCode === cat.code;
+                return (
+                  <a
+                    key={cat.id}
+                    href={`#${cat.code}`}
+                    onClick={() => setActiveCategoryCode(cat.code)}
+                    aria-current={isActive ? "true" : undefined}
+                    className={`relative shrink-0 overflow-hidden border px-3 py-1 text-xs font-semibold no-underline transition-colors ${
+                      isActive
+                        ? "border-[var(--ink)] text-[var(--cream)]"
+                        : "border-[var(--hairline)] bg-[var(--cream)] text-[var(--ink)] hover:bg-[var(--stone-tint)]"
+                    }`}
+                  >
+                    {isActive && (
+                      <motion.span
+                        layoutId="active-category-indicator"
+                        aria-hidden="true"
+                        className="absolute inset-0 z-0 bg-[var(--ink)]"
+                        transition={
+                          prefersReducedMotion
+                            ? { duration: 0 }
+                            : {
+                                type: "spring",
+                                stiffness: 420,
+                                damping: 34,
+                                mass: 0.7,
+                              }
+                        }
+                      />
+                    )}
+                    <span className="relative z-10">{cat.name}</span>
+                  </a>
+                );
+              })}
             </nav>
           )}
         </div>
@@ -162,7 +250,7 @@ export function MenuPage() {
                     <article
                       key={prod.id}
                       data-testid={`product-card-${prod.code}`}
-                      className={`hairline-card flex flex-col justify-between gap-4 p-4 ${
+                      className={`hairline-card group flex flex-col justify-between gap-4 p-4 ${
                         prod.temporarilyUnavailable ? "opacity-65" : ""
                       }`}
                     >
@@ -170,7 +258,8 @@ export function MenuPage() {
                         <ProductImage
                           imageKey={prod.imageKey}
                           name={prod.name}
-                          className="mb-3 aspect-[4/3] w-full border border-[var(--hairline)]"
+                          className="mb-3 aspect-[4/3] w-full overflow-hidden border border-[var(--hairline)]"
+                          imgClassName="transition-transform duration-500 ease-out group-hover:scale-[1.04]"
                         />
                         <div className="flex items-start justify-between gap-3">
                           <h3 className="font-display text-base font-bold">
@@ -189,7 +278,7 @@ export function MenuPage() {
                         <span className="text-[11px] font-medium text-[var(--slate-muted)]">
                           {prod.isConfigurable
                             ? `${prod.variants.length} kích cỡ · Tùy chỉnh`
-                            : prod.variants[0]?.label ?? "Đóng chai"}
+                            : (prod.variants[0]?.label ?? "Đóng chai")}
                         </span>
 
                         {prod.temporarilyUnavailable ? (
@@ -220,13 +309,16 @@ export function MenuPage() {
         </div>
       </main>
 
-      {customizingProduct && (
-        <DrinkCustomizerSheet
-          product={customizingProduct}
-          onClose={() => setCustomizingProduct(null)}
-          onConfirm={(item) => cart.addItem(item)}
-        />
-      )}
+      <AnimatePresence>
+        {customizingProduct && (
+          <DrinkCustomizerSheet
+            key={customizingProduct.id}
+            product={customizingProduct}
+            onClose={closeCustomizer}
+            onConfirm={(item) => cart.addItem(item)}
+          />
+        )}
+      </AnimatePresence>
 
       <QuickCartBar
         items={cart.items}

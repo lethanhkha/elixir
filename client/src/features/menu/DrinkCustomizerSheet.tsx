@@ -1,7 +1,8 @@
-import type { PublicProduct } from "@elixir/contracts";
+import type { FlavorTone, PublicProduct } from "@elixir/contracts";
 import { calculateUnitPriceVnd, formatVnd } from "@elixir/domain";
 import { X } from "lucide-react";
-import { useMemo, useState } from "react";
+import { motion, useReducedMotion } from "motion/react";
+import { useEffect, useMemo, useState } from "react";
 import { ProductImage } from "../../components/ProductImage";
 import type { CartItem } from "./cartStore";
 
@@ -11,11 +12,38 @@ interface DrinkCustomizerSheetProps {
   onConfirm: (item: Omit<CartItem, "key">) => void;
 }
 
+const FLAVOR_NOTES: Record<
+  FlavorTone,
+  { label: string; notes: string[] }
+> = {
+  mango: {
+    label: "Hương xoài chín",
+    notes: ["Xoài cát chín vàng", "Hậu vị ngọt dịu", "Thơm mát"],
+  },
+  espresso: {
+    label: "Cà phê rang mộc",
+    notes: ["Robusta đậm vị", "Sữa béo nhẹ", "Hậu vị rang mộc"],
+  },
+  avocado: {
+    label: "Bơ sáp béo mịn",
+    notes: ["Bơ sáp Đắk Lắk", "Sữa tươi thanh trùng", "Ngọt tự nhiên"],
+  },
+  citrus: {
+    label: "Cam chanh tươi mát",
+    notes: ["Chua ngọt cân bằng", "Hương cam chanh", "Sảng khoái"],
+  },
+  botanical: {
+    label: "Thảo mộc dịu nhẹ",
+    notes: ["Hương thảo mộc", "Thanh mát", "Hậu vị nhẹ"],
+  },
+};
+
 export function DrinkCustomizerSheet({
   product,
   onClose,
   onConfirm,
 }: DrinkCustomizerSheetProps) {
+  const reducedMotion = useReducedMotion() ?? false;
   const [selectedVariantId, setSelectedVariantId] = useState(
     product.variants[0]?.id ?? "",
   );
@@ -27,10 +55,25 @@ export function DrinkCustomizerSheet({
     const init: Record<string, string[]> = {};
     for (const g of product.optionGroups) {
       const def = g.values.find((v) => v.isDefault);
-      init[g.id] = def ? [def.id] : g.minChoices > 0 && g.values[0] ? [g.values[0].id] : [];
+      init[g.id] =
+        def
+          ? [def.id]
+          : g.minChoices > 0 && g.values[0]
+            ? [g.values[0].id]
+            : [];
     }
     return init;
   });
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [onClose]);
+
+  const flavor = FLAVOR_NOTES[product.flavorTone] ?? FLAVOR_NOTES.botanical;
 
   const activeVariant =
     product.variants.find((v) => v.id === selectedVariantId) ??
@@ -93,22 +136,61 @@ export function DrinkCustomizerSheet({
   };
 
   return (
-    <div
+    <motion.div
+      initial={reducedMotion ? false : { opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={reducedMotion ? undefined : { opacity: 0 }}
+      transition={{ duration: reducedMotion ? 0 : 0.22, ease: "easeOut" }}
+      onClick={onClose}
       className="fixed inset-0 z-50 flex items-end justify-center bg-[var(--ink)]/50 sm:items-center sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="customizer-title"
     >
-      <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto border border-[var(--hairline-strong)] bg-[var(--cream)] p-5 sm:p-6">
-        <ProductImage
-          imageKey={product.imageKey}
-          name={product.name}
-          className="mb-4 h-40 w-full border border-[var(--hairline)]"
-        />
+      <motion.div
+        initial={
+          reducedMotion ? false : { opacity: 0, y: 34, scale: 0.985 }
+        }
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        exit={
+          reducedMotion ? undefined : { opacity: 0, y: 26, scale: 0.99 }
+        }
+        transition={{
+          duration: reducedMotion ? 0 : 0.4,
+          ease: [0.22, 1, 0.36, 1],
+        }}
+        onClick={(event) => event.stopPropagation()}
+        className="max-h-[90vh] w-full max-w-lg overflow-y-auto border border-[var(--hairline-strong)] bg-[var(--cream)] p-5 sm:p-6"
+      >
+        {/* Product image preview */}
+        <div className="relative mb-4 overflow-hidden border border-[var(--hairline)] bg-[var(--stone-tint)]">
+          <ProductImage
+            imageKey={product.imageKey}
+            name={product.name}
+            className="h-44 w-full sm:h-52"
+            imgClassName="transition-transform duration-700 ease-out hover:scale-[1.03]"
+          />
+          <div
+            className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[var(--ink)]/60 via-[var(--ink)]/5 to-transparent"
+            aria-hidden="true"
+          />
+          <div className="pointer-events-none absolute inset-x-3 bottom-3 flex items-end justify-between gap-3">
+            <span className="border border-[var(--cream)]/50 bg-[var(--ink)]/80 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--cream)]">
+              {flavor.label}
+            </span>
+            <span className="shrink-0 border border-[var(--cream)]/40 bg-[var(--cream)]/90 px-2 py-1 text-[10px] font-semibold text-[var(--ink)]">
+              {product.variants.length} kích cỡ
+            </span>
+          </div>
+        </div>
+
         <div className="flex items-start justify-between gap-4 border-b border-[var(--hairline)] pb-4">
           <div>
             <p className="eyebrow">M01 · TÙY CHỈNH MÓN</p>
-            <h2 id="customizer-title" className="mt-1 font-display text-xl font-bold">
+            <h2
+              id="customizer-title"
+              className="mt-1 font-display text-xl font-bold"
+            >
               {product.name}
             </h2>
             <p className="mt-1 text-xs text-[var(--slate-muted)]">
@@ -123,6 +205,21 @@ export function DrinkCustomizerSheet({
           >
             <X className="h-4 w-4" />
           </button>
+        </div>
+
+        {/* Flavor notes */}
+        <div className="mt-4 border border-[var(--hairline)] bg-[var(--stone-tint)]/60 px-3.5 py-3">
+          <p className="eyebrow">Ghi chú hương vị</p>
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {flavor.notes.map((note) => (
+              <span
+                key={note}
+                className="border border-[var(--hairline)] bg-[var(--cream)] px-2 py-1 text-[11px] font-medium text-[var(--ink)]"
+              >
+                {note}
+              </span>
+            ))}
+          </div>
         </div>
 
         {/* Size selection */}
@@ -228,7 +325,7 @@ export function DrinkCustomizerSheet({
             </span>
           </button>
         </div>
-      </div>
-    </div>
+      </motion.div>
+    </motion.div>
   );
 }

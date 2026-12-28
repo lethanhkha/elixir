@@ -4,6 +4,7 @@ interface ProductImageProps {
   imageKey?: string | null;
   name: string;
   className?: string;
+  imgClassName?: string;
 }
 
 function getDrinkInitials(name: string) {
@@ -17,6 +18,7 @@ export function ProductImage({
   imageKey,
   name,
   className = "",
+  imgClassName = "",
 }: ProductImageProps) {
   const [failedKey, setFailedKey] = useState<string | null>(null);
   const showFallback = !imageKey || failedKey === imageKey;
@@ -40,7 +42,7 @@ export function ProductImage({
           loading="lazy"
           decoding="async"
           onError={() => setFailedKey(imageKey)}
-          className="h-full w-full object-cover"
+          className={`h-full w-full object-cover ${imgClassName}`}
         />
       )}
     </div>
