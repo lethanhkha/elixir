@@ -75,3 +75,69 @@ export const GoodsReceiptResponseSchema = z.object({
   ),
 });
 export type GoodsReceiptResponse = z.infer<typeof GoodsReceiptResponseSchema>;
+
+export const GoodsReceiptListItemSchema = z.object({
+  id: z.string().uuid(),
+  documentId: z.string().uuid(),
+  documentCode: z.string(),
+  source: z.enum(["OPENING", "SUPPLIER"]),
+  supplierId: z.string().uuid().nullable(),
+  supplierName: z.string().nullable(),
+  note: z.string().nullable(),
+  receivedByName: z.string(),
+  receivedAt: z.string().datetime(),
+  lineCount: z.number().int(),
+  totalQty: z.string(),
+  totalValue: z.string(),
+});
+export type GoodsReceiptListItem = z.infer<
+  typeof GoodsReceiptListItemSchema
+>;
+
+export const GoodsReceiptDetailSchema = GoodsReceiptListItemSchema.extend({
+  lines: z.array(
+    z.object({
+      id: z.string().uuid(),
+      itemId: z.string().uuid(),
+      itemSku: z.string(),
+      itemName: z.string(),
+      baseUnit: z.string(),
+      lotId: z.string().uuid(),
+      lotCode: z.string(),
+      qtyBase: z.string(),
+      totalValue: z.string(),
+      expiresAt: z.string().datetime().nullable(),
+    }),
+  ),
+});
+export type GoodsReceiptDetail = z.infer<typeof GoodsReceiptDetailSchema>;
+
+export const StockMovementLedgerItemSchema = z.object({
+  id: z.string().uuid(),
+  occurredAt: z.string().datetime(),
+  documentId: z.string().uuid(),
+  documentCode: z.string(),
+  documentType: z.enum([
+    "RECEIPT",
+    "CONSUMPTION",
+    "PRODUCTION",
+    "WASTE",
+    "COUNT",
+    "REVERSAL",
+  ]),
+  documentNote: z.string().nullable(),
+  lineNo: z.number().int(),
+  lotId: z.string().uuid(),
+  lotCode: z.string(),
+  inventoryItemId: z.string().uuid(),
+  itemSku: z.string(),
+  itemName: z.string(),
+  baseUnit: z.string(),
+  qtyDelta: z.string(),
+  valueDelta: z.string(),
+  preparationAttemptId: z.string().uuid().nullable(),
+  sourceLink: z.string().nullable(),
+});
+export type StockMovementLedgerItem = z.infer<
+  typeof StockMovementLedgerItemSchema
+>;

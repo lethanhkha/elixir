@@ -106,6 +106,61 @@ const PromotionsPage = lazy(() =>
     default: m.PromotionsPage,
   })),
 );
+const PaymentsPage = lazy(() =>
+  import("../features/staff/payments/PaymentsPage").then((m) => ({
+    default: m.PaymentsPage,
+  })),
+);
+const ApprovalsPage = lazy(() =>
+  import("../features/staff/approvals/ApprovalsPage").then((m) => ({
+    default: m.ApprovalsPage,
+  })),
+);
+const GoodsReceiptsPage = lazy(() =>
+  import("../features/staff/inventory/GoodsReceiptsPage").then((m) => ({
+    default: m.GoodsReceiptsPage,
+  })),
+);
+const GoodsReceiptDetailPage = lazy(() =>
+  import("../features/staff/inventory/GoodsReceiptDetailPage").then((m) => ({
+    default: m.GoodsReceiptDetailPage,
+  })),
+);
+const ProductionPage = lazy(() =>
+  import("../features/staff/inventory/ProductionPage").then((m) => ({
+    default: m.ProductionPage,
+  })),
+);
+const ProductionDetailPage = lazy(() =>
+  import("../features/staff/inventory/ProductionDetailPage").then((m) => ({
+    default: m.ProductionDetailPage,
+  })),
+);
+const WastePage = lazy(() =>
+  import("../features/staff/inventory/WastePage").then((m) => ({
+    default: m.WastePage,
+  })),
+);
+const WasteDetailPage = lazy(() =>
+  import("../features/staff/inventory/WasteDetailPage").then((m) => ({
+    default: m.WasteDetailPage,
+  })),
+);
+const StockCountsPage = lazy(() =>
+  import("../features/staff/inventory/StockCountsPage").then((m) => ({
+    default: m.StockCountsPage,
+  })),
+);
+const StockCountDetailPage = lazy(() =>
+  import("../features/staff/inventory/StockCountDetailPage").then((m) => ({
+    default: m.StockCountDetailPage,
+  })),
+);
+const InventoryLedgerPage = lazy(() =>
+  import("../features/staff/inventory/InventoryLedgerPage").then((m) => ({
+    default: m.InventoryLedgerPage,
+  })),
+);
 
 function StaffLoadingFallback() {
   return (
@@ -194,10 +249,98 @@ export function AppRouter() {
           }
         />
         <Route
+          path="/staff/payments"
+          element={
+            <Suspense fallback={<StaffLoadingFallback />}>
+              <PaymentsPage />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/staff/approvals"
+          element={
+            <Suspense fallback={<StaffLoadingFallback />}>
+              <ApprovalsPage />
+            </Suspense>
+          }
+        />
+        <Route
           path="/staff/inventory"
           element={
             <Suspense fallback={<StaffLoadingFallback />}>
               <InventoryPage />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/staff/inventory/receipts"
+          element={
+            <Suspense fallback={<StaffLoadingFallback />}>
+              <GoodsReceiptsPage />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/staff/inventory/receipts/:id"
+          element={
+            <Suspense fallback={<StaffLoadingFallback />}>
+              <GoodsReceiptDetailPage />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/staff/inventory/production"
+          element={
+            <Suspense fallback={<StaffLoadingFallback />}>
+              <ProductionPage />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/staff/inventory/production/:id"
+          element={
+            <Suspense fallback={<StaffLoadingFallback />}>
+              <ProductionDetailPage />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/staff/inventory/waste"
+          element={
+            <Suspense fallback={<StaffLoadingFallback />}>
+              <WastePage />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/staff/inventory/waste/:id"
+          element={
+            <Suspense fallback={<StaffLoadingFallback />}>
+              <WasteDetailPage />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/staff/inventory/counts"
+          element={
+            <Suspense fallback={<StaffLoadingFallback />}>
+              <StockCountsPage />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/staff/inventory/counts/:id"
+          element={
+            <Suspense fallback={<StaffLoadingFallback />}>
+              <StockCountDetailPage />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/staff/inventory/ledger"
+          element={
+            <Suspense fallback={<StaffLoadingFallback />}>
+              <InventoryLedgerPage />
             </Suspense>
           }
         />

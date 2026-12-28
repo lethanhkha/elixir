@@ -21,6 +21,8 @@ export const PreparationQueueItemSchema = z.object({
   orderId: z.string().uuid(),
   publicCode: z.string(),
   channel: OrderChannelSchema,
+  productId: z.string().uuid(),
+  variantId: z.string().uuid(),
   productName: z.string(),
   variantName: z.string(),
   options: z.array(z.string()),
@@ -30,6 +32,40 @@ export const PreparationQueueItemSchema = z.object({
   readyAt: z.string().datetime().nullable(),
 });
 export type PreparationQueueItem = z.infer<typeof PreparationQueueItemSchema>;
+
+export const PreparationProductAvailabilitySchema = z.object({
+  id: z.string().uuid(),
+  code: z.string(),
+  name: z.string(),
+  temporarilyUnavailable: z.boolean(),
+});
+export type PreparationProductAvailability = z.infer<
+  typeof PreparationProductAvailabilitySchema
+>;
+
+export const ToggleProductOutOfStockRequestSchema = z.object({
+  temporarilyUnavailable: z.boolean().optional(),
+});
+export type ToggleProductOutOfStockRequest = z.infer<
+  typeof ToggleProductOutOfStockRequestSchema
+>;
+
+export const RemakeUnitProposalRequestSchema = z.object({
+  reason: z.string().trim().min(2).max(240),
+});
+export type RemakeUnitProposalRequest = z.infer<
+  typeof RemakeUnitProposalRequestSchema
+>;
+
+export const RemakeUnitProposalResponseSchema = z.object({
+  orderUnitId: z.string().uuid(),
+  approvalId: z.string().uuid(),
+  status: z.literal("PENDING"),
+  message: z.string(),
+});
+export type RemakeUnitProposalResponse = z.infer<
+  typeof RemakeUnitProposalResponseSchema
+>;
 
 export const PreparationQueueResponseSchema = z.object({
   items: z.array(PreparationQueueItemSchema),

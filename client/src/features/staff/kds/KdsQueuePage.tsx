@@ -1,6 +1,10 @@
-import type { PreparationQueueResponse } from "@elixir/contracts";
+import type {
+  PreparationProductAvailability,
+  PreparationQueueResponse,
+  RemakeUnitProposalResponse,
+} from "@elixir/contracts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { RefreshCw } from "lucide-react";
+import { Ban, RefreshCw, RotateCcw } from "lucide-react";
 import { useState } from "react";
 import { staffFetch } from "../../../lib/staffApi";
 import { StaffShell } from "../StaffShell";
@@ -8,6 +12,9 @@ import { StaffShell } from "../StaffShell";
 export function KdsQueuePage() {
   const queryClient = useQueryClient();
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [successMsg, setSuccessMsg] = useState<string | null>(null);
+  const [remakeTarget, setRemakeTarget] = useState<string | null>(null);
+  const [remakeReason, setRemakeReason] = useState("");
 
   const queueQuery = useQuery({
     queryKey: ["kds-queue"],
@@ -15,6 +22,19 @@ export function KdsQueuePage() {
     queryFn: () =>
       staffFetch<PreparationQueueResponse>("/api/v1/preparation/queue"),
   });
+
+  const productsQuery = useQuery({
+    queryKey: ["kds-products"],
+    refetchInterval: 10000,
+    queryFn: () =>
+      staffFetch<PreparationProductAvailability[]>(
+        "/api/v1/preparation/products",
+      ),
+  });
+
+  const invalidateQueue = () => {
+    void queryClient.invalidateQueries({ queryKey: ["kds-queue"] });
+  };
 
   const startMutation = useMutation({
     mutationFn: (p: { attemptId: string; version: number }) =>
@@ -24,7 +44,7 @@ export function KdsQueuePage() {
       }),
     onSuccess: () => {
       setErrorMsg(null);
-      void queryClient.invalidateQueries({ queryKey: ["kds-queue"] });
+      invalidateQueue();
     },
     onError: (e) => setErrorMsg((e as Error).message),
   });
@@ -37,7 +57,7 @@ export function KdsQueuePage() {
       }),
     onSuccess: () => {
       setErrorMsg(null);
-      void queryClient.invalidateQueries({ queryKey: ["kds-queue"] });
+      invalidateQueue();
     },
     onError: (e) => setErrorMsg((e as Error).message),
   });
@@ -53,17 +73,139 @@ export function KdsQueuePage() {
       }),
     onSuccess: () => {
       setErrorMsg(null);
-      void queryClient.invalidateQueries({ queryKey: ["kds-queue"] });
+      invalidateQueue();
+    },
+    onError: (e) => setErrorMsg((e as Error).message),
+  });
+
+  const outOfStockMutation = useMutation({
+    mutationFn: (p: { productId: string; temporarilyUnavailable: boolean }) =>
+      staffFetch<PreparationProductAvailability>(
+        `/api/v1/preparation/products/${p.productId}/out-of-stock`,
+        {
+          method: "POST",
+          body: JSON.stringify({
+            temporarilyUnavailable: p.temporarilyUnavailable,
+          }),
+        },
+      ),
+    onSuccess: (res) => {
+      setErrorMsg(null);
+      setSuccessMsg(
+        res.temporarilyUnavailable
+          ? `Đã báo hết món ${res.name}. Món sẽ tạm ẩn khỏi menu công khai.`
+          : `Đã mở bán lại ${res.name}.`,
+      );
+      void queryClient.invalidateQueries({ queryKey: ["kds-products"] });
+      void queryClient.invalidateQueries({ queryKey: ["public-menu"] });
+    },
+    onError: (e) => {
+      setSuccessMsg(null);
+      setErrorMsg((e as Error).message);
+    },
+  });
+
+  const remakeProposalMutation = useMutation({
+    mutationFn: (p: { unitId: string; reason: string }) =>
+      staffFetch<RemakeUnitProposalResponse>(
+        `/api/v1/units/${p.unitId}/remake-proposals`,
+        {
+          method: "POST",
+          body: JSON.stringify({ reason: p.reason }),
+        },
+      ),
+    onSuccess: (res) => {
+      setErrorMsg(null);
+      setSuccessMsg(res.message);
+      setRemakeTarget(null);
+      setRemakeReason("");
+      invalidateQueue();
     },
     onError: (e) => setErrorMsg((e as Error).message),
   });
 
   const items = queueQuery.data?.items ?? [];
+  const products = productsQuery.data ?? [];
 
   return (
     <StaffShell title="S07 · KDS Hàng Đợi Pha Chế">
       {() => (
         <div className="space-y-4">
+          {successMsg && (
+            <div className="border border-emerald-400 bg-emerald-50 p-3 text-xs text-emerald-950">
+              {successMsg}
+            </div>
+          )}
+          {errorMsg && (
+            <div className="border border-[var(--coral)] bg-[var(--coral)]/10 p-3 text-xs text-[var(--coral)]">
+              {errorMsg}
+            </div>
+          )}
+
+          {products.length > 0 && (
+            <section className="space-y-2 border border-[var(--hairline-strong)] bg-[var(--cream-raised)] p-4">
+              <div className="flex items-center justify-between">
+                <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--slate-muted)]">
+                  Trạng thái bán món
+                </h2>
+                <span className="font-mono text-[11px] text-[var(--slate-muted)]">
+                  {products.filter((p) => p.temporarilyUnavailable).length}/
+                  {products.length} tạm hết
+                </span>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {products.map((product) => {
+                  const out = product.temporarilyUnavailable;
+                  return (
+                    <div
+                      key={product.id}
+                      data-testid={`kds-product-${product.code}`}
+                      className={`flex items-center gap-2 border px-2.5 py-1.5 text-xs ${
+                        out
+                          ? "border-[var(--coral)] bg-[var(--coral)]/10"
+                          : "border-[var(--hairline-strong)] bg-[var(--cream)]"
+                      }`}
+                    >
+                      <span className="font-semibold">{product.name}</span>
+                      {out && (
+                        <span className="text-[10px] font-bold uppercase text-[var(--coral)]">
+                          Hết món
+                        </span>
+                      )}
+                      <button
+                        type="button"
+                        disabled={outOfStockMutation.isPending}
+                        onClick={() =>
+                          outOfStockMutation.mutate({
+                            productId: product.id,
+                            temporarilyUnavailable: !out,
+                          })
+                        }
+                        className={`inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold uppercase disabled:opacity-40 ${
+                          out
+                            ? "border border-[var(--ink)]"
+                            : "bg-[var(--ink)] text-[var(--lime)]"
+                        }`}
+                      >
+                        {out ? (
+                          <>
+                            <RotateCcw className="h-3 w-3" />
+                            Mở bán lại
+                          </>
+                        ) : (
+                          <>
+                            <Ban className="h-3 w-3" />
+                            Báo hết món
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+
           <div className="flex items-center justify-between text-xs text-[var(--slate-muted)]">
             <span>Đang hiển thị {items.length} ly chưa giao</span>
             <span className="inline-flex items-center gap-1.5 font-mono">
@@ -71,12 +213,6 @@ export function KdsQueuePage() {
               Tự làm mới 2s
             </span>
           </div>
-
-          {errorMsg && (
-            <div className="border border-[var(--coral)] bg-[var(--coral)]/10 p-3 text-xs text-[var(--coral)]">
-              {errorMsg}
-            </div>
-          )}
 
           {items.length === 0 ? (
             <div className="border border-[var(--hairline)] bg-[var(--cream-raised)] p-10 text-center text-sm text-[var(--slate-muted)]">
@@ -111,6 +247,11 @@ export function KdsQueuePage() {
                     <h2 className="mt-3 font-display text-base font-bold">
                       {item.productName} ({item.variantName})
                     </h2>
+                    {item.kind === "REMAKE" && (
+                      <p className="mt-1 text-[11px] font-bold uppercase text-amber-800">
+                        Làm lại · Lần {item.attemptNo}
+                      </p>
+                    )}
                     {item.options.length > 0 && (
                       <p className="mt-1 text-xs text-[var(--slate-muted)]">
                         {item.options.join(", ")}
@@ -123,7 +264,7 @@ export function KdsQueuePage() {
                     )}
                   </div>
 
-                  <div className="mt-4 pt-3">
+                  <div className="mt-4 space-y-2 pt-3">
                     {item.state === "QUEUED" && (
                       <button
                         type="button"
@@ -167,6 +308,58 @@ export function KdsQueuePage() {
                         className="w-full bg-[var(--lime)] px-3 py-2 text-xs font-bold uppercase tracking-wider text-[var(--ink)]"
                       >
                         Đã giao
+                      </button>
+                    )}
+
+                    {remakeTarget === item.orderUnitId ? (
+                      <div className="space-y-1.5 border border-amber-500 bg-amber-50 p-2">
+                        <textarea
+                          rows={2}
+                          aria-label={`Lý do làm lại ${item.publicCode}-${item.unitOrdinal}`}
+                          value={remakeReason}
+                          onChange={(e) => setRemakeReason(e.target.value)}
+                          placeholder="Lý do đề nghị làm lại (bắt buộc)..."
+                          className="w-full border border-amber-400 bg-white px-2 py-1 text-xs"
+                        />
+                        <div className="flex gap-1.5">
+                          <button
+                            type="button"
+                            disabled={
+                              remakeReason.trim().length < 2 ||
+                              remakeProposalMutation.isPending
+                            }
+                            onClick={() =>
+                              remakeProposalMutation.mutate({
+                                unitId: item.orderUnitId,
+                                reason: remakeReason.trim(),
+                              })
+                            }
+                            className="flex-1 bg-amber-700 px-2 py-1 text-[11px] font-bold uppercase text-white disabled:opacity-40"
+                          >
+                            Gửi đề nghị
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setRemakeTarget(null);
+                              setRemakeReason("");
+                            }}
+                            className="border border-amber-500 px-2 py-1 text-[11px] font-bold uppercase"
+                          >
+                            Hủy
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setRemakeTarget(item.orderUnitId);
+                          setRemakeReason("");
+                        }}
+                        className="w-full border border-amber-600 px-3 py-1.5 text-xs font-bold uppercase tracking-wider text-amber-800"
+                      >
+                        Đề nghị làm lại
                       </button>
                     )}
                   </div>

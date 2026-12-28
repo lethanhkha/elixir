@@ -23,8 +23,11 @@ import {
   getStaffOrderDetail,
   handleMockPaymentNotify,
   listCustomerOrders,
+  listPaymentIntents,
   listStaffOrders,
   rejectOrder,
+  splitOrder,
+  verifyPaymentIntent,
 } from "./service.js";
 
 type OrderVars = AppVariables & {
@@ -183,6 +186,25 @@ export function createOrderRoutes(opts: {
     },
   );
 
+  router.post(
+    "/:id/split",
+    requireStaffSession(opts.db, opts.sessionCookieName),
+    requireCsrf(),
+    requireRoles(["CASHIER", "MANAGER", "OWNER"]),
+    async (c) => {
+      const body = await c.req.json().catch(() => null);
+      const staff = c.get("staffSession")!;
+      const data = await splitOrder(
+        opts.db,
+        c.req.param("id"),
+        staff.user.id,
+        body,
+        c.get("requestId"),
+      );
+      return c.json({ data }, 201);
+    },
+  );
+
   return router;
 }
 
@@ -254,6 +276,38 @@ export function createPaymentIntentRoutes(opts: {
         c.get("requestId"),
       );
       return c.json({ data: result.body }, result.status as 201);
+    },
+  );
+
+  router.get(
+    "/",
+    requireStaffSession(opts.db, opts.sessionCookieName),
+    requireRoles(["CASHIER", "MANAGER", "OWNER"]),
+    async (c) => {
+      const data = await listPaymentIntents(opts.db, {
+        status: c.req.query("status") || undefined,
+        provider: c.req.query("provider") || undefined,
+        from: c.req.query("from") || undefined,
+        to: c.req.query("to") || undefined,
+      });
+      return c.json({ data });
+    },
+  );
+
+  router.post(
+    "/:id/verify",
+    requireStaffSession(opts.db, opts.sessionCookieName),
+    requireCsrf(),
+    requireRoles(["CASHIER", "MANAGER", "OWNER"]),
+    async (c) => {
+      const staff = c.get("staffSession")!;
+      const data = await verifyPaymentIntent(
+        opts.db,
+        c.req.param("id"),
+        staff.user.id,
+        c.get("requestId"),
+      );
+      return c.json({ data });
     },
   );
 

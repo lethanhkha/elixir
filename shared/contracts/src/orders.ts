@@ -115,6 +115,8 @@ export const OrderUnitCustomerSchema = z.object({
   variantName: z.string(),
   options: z.array(z.string()),
   note: z.string().nullable(),
+  grossVnd: z.string().optional(),
+  discountVnd: z.string().optional(),
   netVnd: z.string(),
   status: UnitStatusSchema,
   deliveredAt: z.string().datetime().nullable(),
@@ -217,4 +219,46 @@ export const CreatePaymentIntentRequestSchema = z.object({
 });
 export type CreatePaymentIntentRequest = z.infer<
   typeof CreatePaymentIntentRequestSchema
+>;
+
+export const SplitOrderRequestSchema = z.object({
+  unitIds: z.array(z.string().uuid()).min(1).max(50),
+});
+export type SplitOrderRequest = z.infer<typeof SplitOrderRequestSchema>;
+
+export const SplitOrderResponseSchema = z.object({
+  sourceOrder: OrderDetailStaffSchema,
+  newOrder: OrderDetailStaffSchema,
+});
+export type SplitOrderResponse = z.infer<typeof SplitOrderResponseSchema>;
+
+export const PaymentIntentLedgerItemSchema = z.object({
+  id: z.string().uuid(),
+  orderId: z.string().uuid(),
+  orderPublicCode: z.string(),
+  method: PaymentMethodSchema,
+  state: PaymentIntentStateSchema,
+  amountVnd: z.string(),
+  capturedVnd: z.string(),
+  cashTenderedVnd: z.string().nullable(),
+  changeVnd: z.string().nullable(),
+  txnRef: z.string(),
+  shiftId: z.string().uuid().nullable(),
+  expiresAt: z.string().datetime().nullable(),
+  settledAt: z.string().datetime().nullable(),
+  createdAt: z.string().datetime(),
+  version: z.number().int(),
+});
+export type PaymentIntentLedgerItem = z.infer<
+  typeof PaymentIntentLedgerItemSchema
+>;
+
+export const VerifyPaymentIntentResponseSchema = z.object({
+  intent: PaymentIntentLedgerItemSchema,
+  verified: z.boolean(),
+  providerStatus: z.string(),
+  message: z.string(),
+});
+export type VerifyPaymentIntentResponse = z.infer<
+  typeof VerifyPaymentIntentResponseSchema
 >;

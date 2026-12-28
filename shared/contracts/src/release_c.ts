@@ -25,6 +25,25 @@ export const MoveTableSessionRequestSchema = z.object({
   expectedVersion: z.number().int().min(1),
 });
 
+export const TransferTableSessionRequestSchema = z.object({
+  targetTableId: z.string().uuid(),
+  note: z.string().trim().max(240).optional(),
+});
+export type TransferTableSessionRequest = z.infer<
+  typeof TransferTableSessionRequestSchema
+>;
+
+export const TransferTableSessionResponseSchema = z.object({
+  id: z.string().uuid(),
+  tableId: z.string().uuid(),
+  previousTableId: z.string().uuid(),
+  version: z.number().int(),
+  movedOrderIds: z.array(z.string().uuid()),
+});
+export type TransferTableSessionResponse = z.infer<
+  typeof TransferTableSessionResponseSchema
+>;
+
 export const CloseTableSessionRequestSchema = z.object({
   expectedVersion: z.number().int().min(1),
 });

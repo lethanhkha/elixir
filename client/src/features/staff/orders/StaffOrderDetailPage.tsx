@@ -6,11 +6,12 @@ import type {
 } from "@elixir/contracts";
 import { formatVnd } from "@elixir/domain";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Printer } from "lucide-react";
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { staffFetch } from "../../../lib/staffApi";
 import { StaffShell } from "../StaffShell";
+import { PrintReceiptModal } from "./PrintReceiptModal";
 
 export function StaffOrderDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -18,6 +19,7 @@ export function StaffOrderDetailPage() {
   const [rejectReason, setRejectReason] = useState("");
   const [cashTendered, setCashTendered] = useState("");
   const [actionError, setActionError] = useState<string | null>(null);
+  const [receiptOpen, setReceiptOpen] = useState(false);
 
   const orderQuery = useQuery({
     queryKey: ["staff-order-detail", id],
@@ -202,7 +204,15 @@ export function StaffOrderDetailPage() {
                       {order.channel} · {order.contactName ?? "Khách vãng lai"}
                     </p>
                   </div>
-                  <div className="flex gap-2 text-xs font-bold">
+                  <div className="flex flex-wrap items-center gap-2 text-xs font-bold">
+                    <button
+                      type="button"
+                      onClick={() => setReceiptOpen(true)}
+                      className="inline-flex items-center gap-1.5 border border-[var(--ink)] px-2.5 py-1 uppercase"
+                    >
+                      <Printer className="h-3.5 w-3.5" />
+                      In hóa đơn
+                    </button>
                     <span className="bg-stone-200 px-2.5 py-1">
                       {order.admissionStatus}
                     </span>
@@ -373,6 +383,14 @@ export function StaffOrderDetailPage() {
                   )}
               </section>
             </div>
+
+            {receiptOpen && (
+              <PrintReceiptModal
+                orderId={order.id}
+                initialOrder={order}
+                onClose={() => setReceiptOpen(false)}
+              />
+            )}
           </div>
         );
       }}

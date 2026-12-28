@@ -43,6 +43,12 @@ export const approvals = pgTable("approvals", {
   approvedBy: uuid("approved_by")
     .notNull()
     .references(() => users.id, { onDelete: "restrict" }),
+  status: text("status").notNull().default("APPROVED"),
+  decidedBy: uuid("decided_by").references(() => users.id, {
+    onDelete: "restrict",
+  }),
+  decidedAt: timestamp("decided_at", { withTimezone: true }),
+  decisionNote: text("decision_note"),
   consumedAt: timestamp("consumed_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()

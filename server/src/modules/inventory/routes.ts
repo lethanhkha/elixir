@@ -12,8 +12,13 @@ import {
   createProductionBatch,
   createStockCount,
   createWaste,
+  getProductionBatchDetail,
+  getStockCountDetail,
+  getWasteDocumentDetail,
   listProductionBatches,
   listStockCounts,
+  listStockMovementsLedger,
+  listWasteDocuments,
   postStockCount,
   submitStockCount,
 } from "./operations.js";
@@ -21,8 +26,10 @@ import {
   createGoodsReceipt,
   createInventoryItem,
   createSupplier,
+  getGoodsReceiptDetail,
   getInventoryItemDetail,
   getSupplierDetail,
+  listGoodsReceipts,
   listInventoryItems,
   listInventoryLots,
   listSuppliers,
@@ -187,10 +194,37 @@ export function createInventoryRoutes(opts: {
   );
 
   router.get(
+    "/receipts",
+    requireRoles(["INVENTORY", "MANAGER", "OWNER"]),
+    async (c) => {
+      const data = await listGoodsReceipts(opts.db);
+      return c.json({ data });
+    },
+  );
+
+  router.get(
+    "/receipts/:id",
+    requireRoles(["INVENTORY", "MANAGER", "OWNER"]),
+    async (c) => {
+      const data = await getGoodsReceiptDetail(opts.db, c.req.param("id"));
+      return c.json({ data });
+    },
+  );
+
+  router.get(
     "/production",
     requireRoles(["INVENTORY", "MANAGER", "OWNER"]),
     async (c) => {
       const data = await listProductionBatches(opts.db);
+      return c.json({ data });
+    },
+  );
+
+  router.get(
+    "/production/:id",
+    requireRoles(["INVENTORY", "MANAGER", "OWNER"]),
+    async (c) => {
+      const data = await getProductionBatchDetail(opts.db, c.req.param("id"));
       return c.json({ data });
     },
   );
@@ -214,6 +248,24 @@ export function createInventoryRoutes(opts: {
         c.get("requestId"),
       );
       return c.json({ data: result.body }, result.status as 201);
+    },
+  );
+
+  router.get(
+    "/waste",
+    requireRoles(["INVENTORY", "MANAGER", "OWNER"]),
+    async (c) => {
+      const data = await listWasteDocuments(opts.db);
+      return c.json({ data });
+    },
+  );
+
+  router.get(
+    "/waste/:id",
+    requireRoles(["INVENTORY", "MANAGER", "OWNER"]),
+    async (c) => {
+      const data = await getWasteDocumentDetail(opts.db, c.req.param("id"));
+      return c.json({ data });
     },
   );
 
@@ -244,6 +296,28 @@ export function createInventoryRoutes(opts: {
     requireRoles(["INVENTORY", "MANAGER", "OWNER"]),
     async (c) => {
       const data = await listStockCounts(opts.db);
+      return c.json({ data });
+    },
+  );
+
+  router.get(
+    "/counts/:id",
+    requireRoles(["INVENTORY", "MANAGER", "OWNER"]),
+    async (c) => {
+      const data = await getStockCountDetail(opts.db, c.req.param("id"));
+      return c.json({ data });
+    },
+  );
+
+  router.get(
+    "/ledger",
+    requireRoles(["INVENTORY", "MANAGER", "OWNER"]),
+    async (c) => {
+      const data = await listStockMovementsLedger(opts.db, {
+        inventoryItemId: c.req.query("inventoryItemId") || undefined,
+        lotId: c.req.query("lotId") || undefined,
+        movementType: c.req.query("movementType") || undefined,
+      });
       return c.json({ data });
     },
   );

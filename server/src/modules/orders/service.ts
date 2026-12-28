@@ -8,12 +8,16 @@ import {
   type OrderDetailStaff,
   type OrderItemInput,
   type OrderPaymentSummary,
+  type PaymentIntentLedgerItem,
   type PaymentIntentResponse,
   type QuoteLineBreakdown,
   QuoteRequestSchema,
   type QuoteResponse,
   RejectOrderRequestSchema,
+  SplitOrderRequestSchema,
+  type SplitOrderResponse,
   type StaffOrderListItem,
+  type VerifyPaymentIntentResponse,
 } from "@elixir/contracts";
 import {
   allocateDiscountAcrossUnits,
@@ -587,6 +591,8 @@ async function loadCustomerOrderDetail(
         variantName: cfg.variantName,
         options: cfg.options ?? [],
         note: cfg.note ?? null,
+        grossVnd: u.grossVnd.toString(),
+        discountVnd: u.discountVnd.toString(),
         netVnd: u.netVnd.toString(),
         status: u.status,
         deliveredAt: u.deliveredAt ? u.deliveredAt.toISOString() : null,
@@ -1644,4 +1650,452 @@ export async function getPaymentIntentDetail(
     settledAt: intent.settledAt ? intent.settledAt.toISOString() : null,
     redirectUrl: null,
   };
+}
+
+export async function splitOrder(
+  db: ElixirDb,
+  orderId: string,
+  actorUserId: string,
+  rawInput: unknown,
+  requestId: string,
+): Promise<SplitOrderResponse> {
+  const parsed = SplitOrderRequestSchema.safeParse(rawInput);
+  if (!parsed.success) {
+    throw new AppError(
+      422,
+      "INVALID_INPUT",
+      "Vui lòng chọn ít nhất một ly hợp lệ để tách đơn.",
+    );
+  }
+  const requestedIds = Array.from(new Set(parsed.data.unitIds));
+
+  return await db.transaction(async (tx) => {
+    await tx.execute(
+      sql`SELECT id FROM orders WHERE id = ${orderId} FOR UPDATE`,
+    );
+    const [source] = await tx
+      .select()
+      .from(orders)
+      .where(eq(orders.id, orderId))
+      .limit(1);
+    if (!source) {
+      throw new AppError(404, "NOT_FOUND", "Không tìm thấy đơn hàng.");
+    }
+    if (source.admissionStatus === "REJECTED") {
+      throw new AppError(
+        409,
+        "INVALID_TRANSITION",
+        "Không thể tách đơn đã bị từ chối.",
+      );
+    }
+
+    const sourceUnits = await tx
+      .select()
+      .from(orderUnits)
+      .where(eq(orderUnits.orderId, orderId))
+      .orderBy(asc(orderUnits.ordinal))
+      .for("update");
+
+    const unitById = new Map(sourceUnits.map((u) => [u.id, u]));
+    for (const id of requestedIds) {
+      if (!unitById.has(id)) {
+        throw new AppError(
+          422,
+          "INVALID_INPUT",
+          "Một hoặc nhiều ly không thuộc đơn hàng này.",
+        );
+      }
+    }
+
+    const selectedUnits = requestedIds
+      .map((id) => unitById.get(id)!)
+      .sort((a, b) => a.ordinal - b.ordinal);
+
+    for (const unit of selectedUnits) {
+      if (unit.status === "CANCELLED") {
+        throw new AppError(
+          409,
+          "INVALID_TRANSITION",
+          "Không thể tách ly đã hủy.",
+        );
+      }
+    }
+
+    const activeAllocations = await tx
+      .select({ id: paymentAllocations.id })
+      .from(paymentAllocations)
+      .where(
+        and(
+          inArray(
+            paymentAllocations.orderUnitId,
+            selectedUnits.map((u) => u.id),
+          ),
+          inArray(paymentAllocations.state, ["CLAIMED", "CAPTURED"]),
+        ),
+      );
+    if (activeAllocations.length > 0) {
+      throw new AppError(
+        409,
+        "PAYMENT_UNRESOLVED",
+        "Ly đã chọn đang có giao dịch thanh toán, không thể tách đơn.",
+      );
+    }
+
+    const selectedIdSet = new Set(requestedIds);
+    const remainingUnits = sourceUnits.filter((u) => !selectedIdSet.has(u.id));
+    const remainingActive = remainingUnits.filter(
+      (u) => u.status !== "CANCELLED",
+    );
+    if (remainingUnits.length === 0 || remainingActive.length === 0) {
+      throw new AppError(
+        409,
+        "INVALID_TRANSITION",
+        "Đơn gốc phải còn ít nhất một ly chưa hủy sau khi tách.",
+      );
+    }
+
+    const now = new Date();
+    const newPublicCode = generatePublicCode();
+    const newAdmissionStatus =
+      source.admissionStatus === "ACCEPTED"
+        ? "ACCEPTED"
+        : "PENDING_ACCEPTANCE";
+
+    const [newOrder] = await tx
+      .insert(orders)
+      .values({
+        publicCode: newPublicCode,
+        customerId: source.customerId,
+        channel: source.channel,
+        tableId: source.tableId,
+        assignedShiftId: source.assignedShiftId,
+        contactName: source.contactName,
+        note: source.note,
+        admissionStatus: newAdmissionStatus,
+        requestedPickupAt: source.requestedPickupAt,
+        confirmedPickupAt: source.confirmedPickupAt,
+      })
+      .returning();
+    if (!newOrder) {
+      throw new AppError(500, "INTERNAL_ERROR", "Không thể tạo đơn tách.");
+    }
+
+    const snapshot = {
+      kind: "SPLIT",
+      splitFromOrderId: source.id,
+      splitFromPublicCode: source.publicCode,
+      items: selectedUnits.map((u) => ({
+        unitId: u.id,
+        productId: u.productId,
+        variantId: u.variantId,
+        configurationSnapshot: u.configurationSnapshot,
+        grossVnd: u.grossVnd.toString(),
+        discountVnd: u.discountVnd.toString(),
+        netVnd: u.netVnd.toString(),
+      })),
+    };
+    const [newBatch] = await tx
+      .insert(orderBatches)
+      .values({
+        orderId: newOrder.id,
+        number: 1,
+        quoteSnapshot: snapshot,
+        quoteHash: crypto
+          .createHash("sha256")
+          .update(JSON.stringify(snapshot))
+          .digest("hex"),
+        status: newAdmissionStatus === "ACCEPTED" ? "ACCEPTED" : "PENDING",
+        acceptedAt: newAdmissionStatus === "ACCEPTED" ? now : null,
+        acceptedBy: newAdmissionStatus === "ACCEPTED" ? actorUserId : null,
+      })
+      .returning();
+    if (!newBatch) {
+      throw new AppError(500, "INTERNAL_ERROR", "Không thể tạo lô đơn tách.");
+    }
+
+    for (let i = 0; i < selectedUnits.length; i++) {
+      const unit = selectedUnits[i]!;
+      const newOrdinal = i + 1;
+      await tx
+        .update(orderUnits)
+        .set({
+          orderId: newOrder.id,
+          batchId: newBatch.id,
+          ordinal: newOrdinal,
+          version: unit.version + 1,
+        })
+        .where(eq(orderUnits.id, unit.id));
+
+      await tx.insert(unitEvents).values({
+        orderUnitId: unit.id,
+        eventType: "SPLIT",
+        oldState: unit.status,
+        newState: unit.status,
+        actorUserId,
+        reason: `Tách từ đơn ${source.publicCode} sang đơn ${newPublicCode}`,
+      });
+    }
+
+    await tx
+      .update(orders)
+      .set({ version: source.version + 1, updatedAt: now })
+      .where(eq(orders.id, source.id));
+
+    if (source.customerId) {
+      await tx
+        .insert(orderAccess)
+        .values({ orderId: newOrder.id, customerId: source.customerId })
+        .onConflictDoNothing();
+    }
+
+    await recordAudit(tx, {
+      actorUserId,
+      action: "ORDER_SPLIT",
+      objectType: "order",
+      objectId: source.id,
+      requestId,
+      safeChanges: {
+        sourcePublicCode: source.publicCode,
+        newOrderId: newOrder.id,
+        newPublicCode,
+        movedUnitIds: selectedUnits.map((u) => u.id),
+      },
+    });
+
+    const sourceOrder = await getStaffOrderDetail(tx, source.id);
+    const createdOrder = await getStaffOrderDetail(tx, newOrder.id);
+    return { sourceOrder, newOrder: createdOrder };
+  });
+}
+
+function toPaymentIntentLedgerItem(
+  intent: typeof paymentIntents.$inferSelect,
+  orderPublicCode: string,
+): PaymentIntentLedgerItem {
+  return {
+    id: intent.id,
+    orderId: intent.orderId,
+    orderPublicCode,
+    method: intent.method,
+    state: intent.state,
+    amountVnd: intent.amountVnd.toString(),
+    capturedVnd: intent.capturedVnd.toString(),
+    cashTenderedVnd:
+      intent.cashTenderedVnd !== null
+        ? intent.cashTenderedVnd.toString()
+        : null,
+    changeVnd: intent.changeVnd !== null ? intent.changeVnd.toString() : null,
+    txnRef: intent.txnRef,
+    shiftId: intent.shiftId,
+    expiresAt: intent.expiresAt ? intent.expiresAt.toISOString() : null,
+    settledAt: intent.settledAt ? intent.settledAt.toISOString() : null,
+    createdAt: intent.createdAt.toISOString(),
+    version: intent.version,
+  };
+}
+
+export async function listPaymentIntents(
+  db: ElixirDb,
+  filters: {
+    status?: string;
+    provider?: string;
+    from?: string;
+    to?: string;
+  },
+): Promise<PaymentIntentLedgerItem[]> {
+  const conditions = [];
+  const validStatuses = [
+    "PENDING",
+    "CAPTURED",
+    "FAILED",
+    "EXPIRED",
+    "RECONCILING",
+    "NEEDS_REVIEW",
+  ];
+  const validProviders = ["CASH", "VNPAY", "MOCK"];
+
+  if (filters.status) {
+    if (!validStatuses.includes(filters.status)) {
+      throw new AppError(
+        422,
+        "INVALID_INPUT",
+        "Bộ lọc trạng thái giao dịch không hợp lệ.",
+      );
+    }
+    conditions.push(eq(paymentIntents.state, filters.status as never));
+  }
+  if (filters.provider) {
+    if (!validProviders.includes(filters.provider)) {
+      throw new AppError(
+        422,
+        "INVALID_INPUT",
+        "Bộ lọc nhà cung cấp thanh toán không hợp lệ.",
+      );
+    }
+    conditions.push(eq(paymentIntents.method, filters.provider as never));
+  }
+  if (filters.from) {
+    const fromDate = new Date(filters.from);
+    if (Number.isNaN(fromDate.getTime())) {
+      throw new AppError(422, "INVALID_INPUT", "Thời gian bắt đầu không hợp lệ.");
+    }
+    conditions.push(sql`${paymentIntents.createdAt} >= ${fromDate}`);
+  }
+  if (filters.to) {
+    const toDate = new Date(filters.to);
+    if (Number.isNaN(toDate.getTime())) {
+      throw new AppError(422, "INVALID_INPUT", "Thời gian kết thúc không hợp lệ.");
+    }
+    conditions.push(sql`${paymentIntents.createdAt} <= ${toDate}`);
+  }
+
+  const rows = await db
+    .select({
+      intent: paymentIntents,
+      orderPublicCode: orders.publicCode,
+    })
+    .from(paymentIntents)
+    .innerJoin(orders, eq(paymentIntents.orderId, orders.id))
+    .where(conditions.length > 0 ? and(...conditions) : undefined)
+    .orderBy(desc(paymentIntents.createdAt))
+    .limit(100);
+
+  return rows.map((r) =>
+    toPaymentIntentLedgerItem(r.intent, r.orderPublicCode),
+  );
+}
+
+export async function verifyPaymentIntent(
+  db: ElixirDb,
+  intentId: string,
+  actorUserId: string,
+  requestId: string,
+): Promise<VerifyPaymentIntentResponse> {
+  return await db.transaction(async (tx) => {
+    await tx.execute(
+      sql`SELECT id FROM payment_intents WHERE id = ${intentId} FOR UPDATE`,
+    );
+    const [row] = await tx
+      .select({
+        intent: paymentIntents,
+        orderPublicCode: orders.publicCode,
+      })
+      .from(paymentIntents)
+      .innerJoin(orders, eq(paymentIntents.orderId, orders.id))
+      .where(eq(paymentIntents.id, intentId))
+      .limit(1);
+    if (!row) {
+      throw new AppError(404, "NOT_FOUND", "Không tìm thấy giao dịch.");
+    }
+    const intent = row.intent;
+    const now = new Date();
+
+    // Auto-expire stale pending MOCK intents based on real expiry state only.
+    if (
+      intent.state === "PENDING" &&
+      intent.expiresAt !== null &&
+      intent.expiresAt.getTime() <= now.getTime()
+    ) {
+      const [expired] = await tx
+        .update(paymentIntents)
+        .set({ state: "EXPIRED", version: intent.version + 1 })
+        .where(eq(paymentIntents.id, intent.id))
+        .returning();
+      await tx
+        .update(paymentAllocations)
+        .set({ state: "RELEASED" })
+        .where(
+          and(
+            eq(paymentAllocations.paymentIntentId, intent.id),
+            eq(paymentAllocations.state, "CLAIMED"),
+          ),
+        );
+      await recordAudit(tx, {
+        actorUserId,
+        action: "PAYMENT_INTENT_EXPIRED",
+        objectType: "payment_intent",
+        objectId: intent.id,
+        requestId,
+        safeChanges: { orderId: intent.orderId },
+      });
+      const updated = expired ?? { ...intent, state: "EXPIRED" as const };
+      return {
+        intent: toPaymentIntentLedgerItem(updated, row.orderPublicCode),
+        verified: false,
+        providerStatus: "EXPIRED",
+        message: "Giao dịch MOCK đã hết hạn và được chuyển sang trạng thái hết hạn.",
+      };
+    }
+
+    const latestMessages = await tx
+      .select()
+      .from(providerMessages)
+      .where(eq(providerMessages.intentId, intent.id))
+      .orderBy(desc(providerMessages.receivedAt))
+      .limit(5);
+
+    let verified = false;
+    let providerStatus: string = intent.state;
+    let message = "Trạng thái giao dịch khớp với cơ sở dữ liệu.";
+
+    if (intent.method === "CASH") {
+      if (intent.state === "CAPTURED" && intent.capturedVnd > 0n) {
+        verified = true;
+        providerStatus = "CAPTURED";
+        message = "Đã đối soát giao dịch tiền mặt: tiền đã được ghi nhận vào két ca.";
+      } else {
+        verified = false;
+        providerStatus = intent.state;
+        message = "Giao dịch tiền mặt chưa được ghi nhận thu tiền.";
+      }
+    } else if (intent.method === "MOCK") {
+      const successMessage = latestMessages.find(
+        (m) =>
+          m.verified &&
+          (m.outcome === "CAPTURED" || m.outcome === "DUPLICATE_CAPTURED"),
+      );
+      if (intent.state === "CAPTURED" && successMessage) {
+        verified = true;
+        providerStatus = "CAPTURED";
+        message = "Đã xác minh với cổng MOCK: giao dịch thành công và đã ghi nhận tiền.";
+      } else if (intent.state === "CAPTURED") {
+        verified = false;
+        providerStatus = "CAPTURED_UNVERIFIED";
+        message = "Cơ sở dữ liệu ghi nhận đã thu nhưng chưa có bản ghi xác nhận từ cổng MOCK.";
+      } else if (intent.state === "FAILED") {
+        verified = false;
+        providerStatus = "FAILED";
+        message = "Cổng MOCK xác nhận giao dịch thất bại; tiền chưa được thu.";
+      } else if (intent.state === "PENDING") {
+        verified = false;
+        providerStatus = latestMessages[0]?.outcome ?? "PENDING";
+        message =
+          "Cổng MOCK chưa xác nhận thanh toán; giao dịch vẫn đang chờ khách hoàn tất.";
+      } else {
+        verified = false;
+        providerStatus = intent.state;
+        message = "Giao dịch chưa ở trạng thái đã thu tiền.";
+      }
+    } else {
+      verified = false;
+      providerStatus = intent.state;
+      message = "Chưa có tích hợp xác minh cho phương thức thanh toán này.";
+    }
+
+    await recordAudit(tx, {
+      actorUserId,
+      action: "PAYMENT_INTENT_VERIFIED",
+      objectType: "payment_intent",
+      objectId: intent.id,
+      requestId,
+      safeChanges: { verified, providerStatus },
+    });
+
+    return {
+      intent: toPaymentIntentLedgerItem(intent, row.orderPublicCode),
+      verified,
+      providerStatus,
+      message,
+    };
+  });
 }

@@ -3,8 +3,12 @@ import {
   AttemptTransitionRequestSchema,
   CancelUnitRequestSchema,
   DeliverUnitRequestSchema,
+  type PreparationProductAvailability,
   type PreparationQueueItem,
+  RemakeUnitProposalRequestSchema,
+  type RemakeUnitProposalResponse,
   RemakeUnitRequestSchema,
+  ToggleProductOutOfStockRequestSchema,
 } from "@elixir/contracts";
 import {
   assertValidAttemptTransition,
@@ -20,6 +24,7 @@ import {
   orderUnits,
   orders,
   preparationAttempts,
+  products,
   revenueEntries,
   stockReservations,
   unitEvents,
@@ -28,7 +33,10 @@ import {
 import { recordAudit } from "../../platform/audit.js";
 import type { ElixirDb } from "../../platform/db.js";
 import { AppError } from "../../platform/errors.js";
-import { consumeApproval } from "../approvals/service.js";
+import {
+  consumeApproval,
+  createPendingApproval,
+} from "../approvals/service.js";
 import {
   consumeReservationsForAttempt,
   reserveFefoForUnits,
@@ -49,6 +57,8 @@ export async function getPreparationQueue(
       readyAt: preparationAttempts.readyAt,
       orderUnitId: orderUnits.id,
       unitOrdinal: orderUnits.ordinal,
+      productId: orderUnits.productId,
+      variantId: orderUnits.variantId,
       configurationSnapshot: orderUnits.configurationSnapshot,
       orderId: orders.id,
       publicCode: orders.publicCode,
@@ -80,6 +90,8 @@ export async function getPreparationQueue(
       orderId: r.orderId,
       publicCode: r.publicCode,
       channel: r.channel,
+      productId: r.productId,
+      variantId: r.variantId,
       productName: cfg.productName,
       variantName: cfg.variantName,
       options: cfg.options ?? [],
@@ -823,6 +835,148 @@ export async function remakeOrderUnit(
       attemptNo: newAttempt.attemptNo,
       kind: newAttempt.kind,
       state: newAttempt.state,
+    };
+  });
+}
+
+export async function listProductAvailability(
+  db: ElixirDb,
+): Promise<PreparationProductAvailability[]> {
+  const rows = await db
+    .select({
+      id: products.id,
+      code: products.code,
+      name: products.name,
+      temporarilyUnavailable: products.temporarilyUnavailable,
+    })
+    .from(products)
+    .where(eq(products.active, true))
+    .orderBy(asc(products.sortOrder), asc(products.name));
+
+  return rows;
+}
+
+export async function toggleProductOutOfStock(
+  db: ElixirDb,
+  productId: string,
+  actorUserId: string,
+  rawInput: unknown,
+  requestId: string,
+): Promise<PreparationProductAvailability> {
+  const parsed = ToggleProductOutOfStockRequestSchema.safeParse(rawInput ?? {});
+  if (!parsed.success) {
+    throw new AppError(
+      422,
+      "INVALID_INPUT",
+      "Dữ liệu báo hết món không hợp lệ.",
+    );
+  }
+
+  return await db.transaction(async (tx) => {
+    const [product] = await tx
+      .select()
+      .from(products)
+      .where(eq(products.id, productId))
+      .limit(1)
+      .for("update");
+    if (!product) {
+      throw new AppError(404, "NOT_FOUND", "Không tìm thấy sản phẩm.");
+    }
+
+    const nextValue =
+      parsed.data.temporarilyUnavailable ?? !product.temporarilyUnavailable;
+    const now = new Date();
+    await tx
+      .update(products)
+      .set({ temporarilyUnavailable: nextValue, updatedAt: now })
+      .where(eq(products.id, productId));
+
+    await recordAudit(tx, {
+      actorUserId,
+      action: nextValue
+        ? "PRODUCT_OUT_OF_STOCK"
+        : "PRODUCT_BACK_IN_STOCK",
+      objectType: "product",
+      objectId: productId,
+      requestId,
+      safeChanges: {
+        code: product.code,
+        temporarilyUnavailable: nextValue,
+      },
+    });
+
+    return {
+      id: product.id,
+      code: product.code,
+      name: product.name,
+      temporarilyUnavailable: nextValue,
+    };
+  });
+}
+
+const ACTIVE_UNIT_STATUSES = new Set([
+  "QUEUED",
+  "IN_PROGRESS",
+  "READY",
+  "DELIVERED",
+]);
+
+export async function proposeUnitRemake(
+  db: ElixirDb,
+  unitId: string,
+  actorUserId: string,
+  rawInput: unknown,
+  requestId: string,
+): Promise<RemakeUnitProposalResponse> {
+  const parsed = RemakeUnitProposalRequestSchema.safeParse(rawInput);
+  if (!parsed.success) {
+    throw new AppError(
+      422,
+      "INVALID_INPUT",
+      "Vui lòng nhập lý do đề nghị làm lại (1–240 ký tự).",
+    );
+  }
+
+  return await db.transaction(async (tx) => {
+    const [unit] = await tx
+      .select()
+      .from(orderUnits)
+      .where(eq(orderUnits.id, unitId))
+      .limit(1)
+      .for("update");
+    if (!unit) {
+      throw new AppError(404, "NOT_FOUND", "Không tìm thấy ly.");
+    }
+    if (!ACTIVE_UNIT_STATUSES.has(unit.status)) {
+      throw new AppError(
+        409,
+        "INVALID_TRANSITION",
+        "Chỉ có thể đề nghị làm lại ly đã được tiếp nhận và chưa hủy.",
+      );
+    }
+
+    const approval = await createPendingApproval(tx, actorUserId, {
+      action: "UNIT_REMAKE",
+      targetId: unitId,
+      expectedVersion: unit.version,
+      reason: parsed.data.reason.trim(),
+      requestId,
+    });
+
+    await tx.insert(unitEvents).values({
+      orderUnitId: unitId,
+      eventType: "REMAKE_REQUESTED",
+      oldState: unit.status,
+      newState: unit.status,
+      actorUserId,
+      reason: parsed.data.reason.trim(),
+    });
+
+    return {
+      orderUnitId: unitId,
+      approvalId: approval.id,
+      status: "PENDING",
+      message: "Đã gửi đề nghị làm lại tới quản lý để phê duyệt.",
     };
   });
 }

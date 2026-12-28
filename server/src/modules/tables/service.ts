@@ -3,13 +3,17 @@ import {
   MoveTableSessionRequestSchema,
   OpenTableSessionRequestSchema,
   type TableWithSession,
+  TransferTableSessionRequestSchema,
+  type TransferTableSessionResponse,
 } from "@elixir/contracts";
-import { and, asc, eq, isNull } from "drizzle-orm";
+import { and, asc, eq, gte, isNull, ne } from "drizzle-orm";
 import {
   diningTables,
+  orders,
   tableSessionEvents,
   tableSessions,
 } from "../../../db/schema/index.js";
+import { recordAudit } from "../../platform/audit.js";
 import type { ElixirDb } from "../../platform/db.js";
 import { AppError, isPgUniqueViolation } from "../../platform/errors.js";
 
@@ -200,6 +204,145 @@ export async function moveTableSession(
         id: updated!.id,
         tableId: updated!.tableId,
         version: updated!.version,
+      };
+    });
+  } catch (err) {
+    if (isPgUniqueViolation(err)) {
+      throw new AppError(409, "TABLE_OCCUPIED", "Bàn đích đang có khách.");
+    }
+    throw err;
+  }
+}
+
+export async function transferTableSession(
+  db: ElixirDb,
+  sessionId: string,
+  actorUserId: string,
+  rawInput: unknown,
+  requestId?: string,
+): Promise<TransferTableSessionResponse> {
+  const parsed = TransferTableSessionRequestSchema.safeParse(rawInput);
+  if (!parsed.success) {
+    throw new AppError(
+      422,
+      "INVALID_INPUT",
+      "Dữ liệu chuyển bàn không hợp lệ.",
+    );
+  }
+
+  try {
+    return await db.transaction(async (tx) => {
+      const [session] = await tx
+        .select()
+        .from(tableSessions)
+        .where(eq(tableSessions.id, sessionId))
+        .for("update");
+      if (!session || session.closedAt !== null) {
+        throw new AppError(404, "NOT_FOUND", "Phiên bàn không còn mở.");
+      }
+
+      const previousTableId = session.tableId;
+      if (parsed.data.targetTableId === previousTableId) {
+        throw new AppError(
+          409,
+          "INVALID_TRANSITION",
+          "Bàn đích phải khác bàn hiện tại.",
+        );
+      }
+
+      const [targetTable] = await tx
+        .select()
+        .from(diningTables)
+        .where(
+          and(
+            eq(diningTables.id, parsed.data.targetTableId),
+            eq(diningTables.active, true),
+          ),
+        )
+        .limit(1);
+      if (!targetTable) {
+        throw new AppError(404, "NOT_FOUND", "Không tìm thấy bàn đích.");
+      }
+
+      const [occupied] = await tx
+        .select({ id: tableSessions.id })
+        .from(tableSessions)
+        .where(
+          and(
+            eq(tableSessions.tableId, targetTable.id),
+            isNull(tableSessions.closedAt),
+          ),
+        )
+        .limit(1);
+      if (occupied) {
+        throw new AppError(409, "TABLE_OCCUPIED", "Bàn đích đang có khách.");
+      }
+
+      const now = new Date();
+      const [updated] = await tx
+        .update(tableSessions)
+        .set({ tableId: targetTable.id, version: session.version + 1 })
+        .where(eq(tableSessions.id, sessionId))
+        .returning();
+      if (!updated) {
+        throw new AppError(500, "INTERNAL_ERROR", "Không thể chuyển bàn.");
+      }
+
+      // Move every open order created during this table session to the new table.
+      const openOrders = await tx
+        .select({ id: orders.id, version: orders.version })
+        .from(orders)
+        .where(
+          and(
+            eq(orders.tableId, previousTableId),
+            gte(orders.createdAt, session.openedAt),
+            ne(orders.admissionStatus, "REJECTED"),
+          ),
+        )
+        .orderBy(asc(orders.createdAt))
+        .for("update");
+
+      const movedOrderIds: string[] = [];
+      for (const order of openOrders) {
+        await tx
+          .update(orders)
+          .set({
+            tableId: targetTable.id,
+            version: order.version + 1,
+            updatedAt: now,
+          })
+          .where(eq(orders.id, order.id));
+        movedOrderIds.push(order.id);
+      }
+
+      await tx.insert(tableSessionEvents).values({
+        sessionId,
+        eventType: "MOVE",
+        fromTableId: previousTableId,
+        toTableId: targetTable.id,
+        actorUserId,
+      });
+
+      await recordAudit(tx, {
+        actorUserId,
+        action: "TABLE_SESSION_TRANSFERRED",
+        objectType: "table_session",
+        objectId: sessionId,
+        reason: parsed.data.note?.trim() || undefined,
+        requestId: requestId ?? "system",
+        safeChanges: {
+          fromTableId: previousTableId,
+          toTableId: targetTable.id,
+          movedOrderIds,
+        },
+      });
+
+      return {
+        id: updated.id,
+        tableId: updated.tableId,
+        previousTableId,
+        version: updated.version,
+        movedOrderIds,
       };
     });
   } catch (err) {

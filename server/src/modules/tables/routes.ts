@@ -12,6 +12,7 @@ import {
   listTablesWithSessions,
   moveTableSession,
   openTableSession,
+  transferTableSession,
 } from "./service.js";
 
 export function createTableRoutes(opts: {
@@ -62,6 +63,19 @@ export function createTableSessionRoutes(opts: {
       c.req.param("id"),
       staff.user.id,
       body,
+    );
+    return c.json({ data });
+  });
+
+  router.post("/:id/transfer", requireCsrf(), async (c) => {
+    const body = await c.req.json().catch(() => null);
+    const staff = c.get("staffSession")!;
+    const data = await transferTableSession(
+      opts.db,
+      c.req.param("id"),
+      staff.user.id,
+      body,
+      c.get("requestId"),
     );
     return c.json({ data });
   });

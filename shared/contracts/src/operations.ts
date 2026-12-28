@@ -19,9 +19,55 @@ export const ApprovalResponseSchema = z.object({
   action: z.string(),
   targetId: z.string(),
   reason: z.string(),
+  status: z.enum(["PENDING", "APPROVED", "REJECTED"]).optional(),
   createdAt: z.string().datetime(),
 });
 export type ApprovalResponse = z.infer<typeof ApprovalResponseSchema>;
+
+export const ApprovalStatusSchema = z.enum([
+  "PENDING",
+  "APPROVED",
+  "REJECTED",
+]);
+export type ApprovalStatus = z.infer<typeof ApprovalStatusSchema>;
+
+export const ApprovalQueueItemSchema = z.object({
+  id: z.string().uuid(),
+  action: z.string(),
+  targetId: z.string(),
+  reason: z.string(),
+  status: ApprovalStatusSchema,
+  requesterId: z.string().uuid(),
+  requesterName: z.string(),
+  approverId: z.string().uuid().nullable(),
+  approverName: z.string().nullable(),
+  expectedVersion: z.number().int().nullable(),
+  consumedAt: z.string().datetime().nullable(),
+  decidedAt: z.string().datetime().nullable(),
+  decisionNote: z.string().nullable(),
+  createdAt: z.string().datetime(),
+  target: z.object({
+    type: z.string(),
+    label: z.string(),
+    reference: z.string().nullable(),
+    link: z.string().nullable(),
+  }),
+});
+export type ApprovalQueueItem = z.infer<typeof ApprovalQueueItemSchema>;
+
+export const ApproveApprovalRequestSchema = z.object({
+  note: z.string().trim().max(240).optional(),
+});
+export type ApproveApprovalRequest = z.infer<
+  typeof ApproveApprovalRequestSchema
+>;
+
+export const RejectApprovalRequestSchema = z.object({
+  reason: z.string().trim().min(2).max(240),
+});
+export type RejectApprovalRequest = z.infer<
+  typeof RejectApprovalRequestSchema
+>;
 
 export const CreateProductionBatchRequestSchema = z.object({
   inputs: z
@@ -58,6 +104,64 @@ export const ProductionBatchResponseSchema = z.object({
 export type ProductionBatchResponse = z.infer<
   typeof ProductionBatchResponseSchema
 >;
+
+export const ProductionBatchDetailSchema =
+  ProductionBatchResponseSchema.extend({
+    documentId: z.string().uuid(),
+    documentCode: z.string(),
+    note: z.string().nullable(),
+    actorName: z.string(),
+    inputs: z.array(
+      z.object({
+        id: z.string().uuid(),
+        inputLotId: z.string().uuid(),
+        inputLotCode: z.string(),
+        inputItemId: z.string().uuid(),
+        inputItemName: z.string(),
+        inputItemSku: z.string(),
+        baseUnit: z.string(),
+        qty: z.string(),
+        value: z.string(),
+      }),
+    ),
+  });
+export type ProductionBatchDetail = z.infer<
+  typeof ProductionBatchDetailSchema
+>;
+
+export const WasteDocumentLineSchema = z.object({
+  id: z.string().uuid(),
+  lineNo: z.number().int(),
+  lotId: z.string().uuid(),
+  lotCode: z.string(),
+  itemId: z.string().uuid(),
+  itemSku: z.string(),
+  itemName: z.string(),
+  baseUnit: z.string(),
+  qty: z.string(),
+  lossValue: z.string(),
+  occurredAt: z.string().datetime(),
+});
+
+export const WasteDocumentListItemSchema = z.object({
+  id: z.string().uuid(),
+  documentCode: z.string(),
+  state: z.enum(["DRAFT", "POSTED"]),
+  reason: z.string().nullable(),
+  postedAt: z.string().datetime().nullable(),
+  createdAt: z.string().datetime(),
+  lineCount: z.number().int(),
+  totalQty: z.string(),
+  lossValue: z.string(),
+});
+export type WasteDocumentListItem = z.infer<
+  typeof WasteDocumentListItemSchema
+>;
+
+export const WasteDocumentDetailSchema = WasteDocumentListItemSchema.extend({
+  lines: z.array(WasteDocumentLineSchema),
+});
+export type WasteDocumentDetail = z.infer<typeof WasteDocumentDetailSchema>;
 
 export const CreateWasteRequestSchema = z.object({
   lotId: z.string().uuid(),

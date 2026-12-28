@@ -4,9 +4,13 @@ import {
   CreateStockCountRequestSchema,
   CreateWasteRequestSchema,
   PostStockCountRequestSchema,
+  type ProductionBatchDetail,
   type ProductionBatchResponse,
   type StockCountSummary,
+  type StockMovementLedgerItem,
   SubmitStockCountRequestSchema,
+  type WasteDocumentDetail,
+  type WasteDocumentListItem,
   type WasteResponse,
 } from "@elixir/contracts";
 import {
@@ -15,9 +19,10 @@ import {
   computeStockCountAdjustment,
   parseStrictDecimal,
 } from "@elixir/domain";
-import { and, asc, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import {
   costEntries,
+  goodsReceipts,
   inventoryItems,
   lots,
   productionBatches,
@@ -27,6 +32,7 @@ import {
   stockDocuments,
   stockMovements,
   stockReservations,
+  users,
 } from "../../../db/schema/index.js";
 import { recordAudit } from "../../platform/audit.js";
 import type { ElixirDb } from "../../platform/db.js";
@@ -923,5 +929,456 @@ export async function cancelStockCount(
     });
 
     return buildStockCountSummary(tx, countId);
+  });
+}
+
+export async function getStockCountDetail(
+  db: ElixirDb,
+  countId: string,
+): Promise<StockCountSummary> {
+  return buildStockCountSummary(db, countId);
+}
+
+export async function getProductionBatchDetail(
+  db: ElixirDb,
+  batchId: string,
+): Promise<ProductionBatchDetail> {
+  const [row] = await db
+    .select({
+      batch: productionBatches,
+      outputItemName: inventoryItems.name,
+      documentCode: stockDocuments.code,
+      actorName: users.displayName,
+    })
+    .from(productionBatches)
+    .innerJoin(
+      inventoryItems,
+      eq(productionBatches.outputItemId, inventoryItems.id),
+    )
+    .innerJoin(
+      stockDocuments,
+      eq(productionBatches.stockDocumentId, stockDocuments.id),
+    )
+    .innerJoin(users, eq(productionBatches.actorUserId, users.id))
+    .where(eq(productionBatches.id, batchId))
+    .limit(1);
+  if (!row) {
+    throw new AppError(404, "NOT_FOUND", "Không tìm thấy mẻ sơ chế.");
+  }
+
+  let outputLotCode: string | null = null;
+  if (row.batch.outputLotId) {
+    const [lot] = await db
+      .select({ code: lots.code })
+      .from(lots)
+      .where(eq(lots.id, row.batch.outputLotId))
+      .limit(1);
+    outputLotCode = lot?.code ?? null;
+  }
+
+  const inputRows = await db
+    .select({
+      input: productionInputs,
+      lotCode: lots.code,
+      itemId: inventoryItems.id,
+      itemSku: inventoryItems.sku,
+      itemName: inventoryItems.name,
+      baseUnit: inventoryItems.baseUnit,
+    })
+    .from(productionInputs)
+    .innerJoin(lots, eq(productionInputs.inputLotId, lots.id))
+    .innerJoin(inventoryItems, eq(lots.itemId, inventoryItems.id))
+    .where(eq(productionInputs.productionBatchId, batchId))
+    .orderBy(asc(productionInputs.id));
+
+  return {
+    id: row.batch.id,
+    code: row.batch.code,
+    state: row.batch.state,
+    outputItemId: row.batch.outputItemId,
+    outputItemName: row.outputItemName,
+    outputLotId: row.batch.outputLotId,
+    outputLotCode,
+    actualOutputQty: row.batch.actualOutputQty,
+    totalInputValue: row.batch.totalInputValue,
+    occurredAt: row.batch.occurredAt.toISOString(),
+    documentId: row.batch.stockDocumentId,
+    documentCode: row.documentCode,
+    note: row.batch.note,
+    actorName: row.actorName,
+    inputs: inputRows.map((r) => ({
+      id: r.input.id,
+      inputLotId: r.input.inputLotId,
+      inputLotCode: r.lotCode,
+      inputItemId: r.itemId,
+      inputItemName: r.itemName,
+      inputItemSku: r.itemSku,
+      baseUnit: r.baseUnit,
+      qty: r.input.qty,
+      value: r.input.value,
+    })),
+  };
+}
+
+async function buildWasteDocumentSummaries(
+  db: ElixirDb,
+  documents: Array<typeof stockDocuments.$inferSelect>,
+): Promise<WasteDocumentListItem[]> {
+  if (documents.length === 0) return [];
+  const docIds = documents.map((d) => d.id);
+  const movementRows = await db
+    .select({
+      id: stockMovements.id,
+      documentId: stockMovements.documentId,
+      qtyDelta: stockMovements.qtyDelta,
+      valueDelta: stockMovements.valueDelta,
+    })
+    .from(stockMovements)
+    .where(inArray(stockMovements.documentId, docIds));
+  const movementIds = movementRows.map((m) => m.id);
+  const costRows =
+    movementIds.length > 0
+      ? await db
+          .select({
+            stockMovementId: costEntries.stockMovementId,
+            signedValue: costEntries.signedValue,
+          })
+          .from(costEntries)
+          .where(inArray(costEntries.stockMovementId, movementIds))
+      : [];
+  const lossByMovement = new Map<string, ReturnType<typeof parseStrictDecimal>>();
+  for (const c of costRows) {
+    if (!c.stockMovementId) continue;
+    lossByMovement.set(
+      c.stockMovementId,
+      (lossByMovement.get(c.stockMovementId) ?? parseStrictDecimal("0")).plus(
+        parseStrictDecimal(c.signedValue),
+      ),
+    );
+  }
+
+  const summaryByDoc = new Map<
+    string,
+    {
+      lineCount: number;
+      totalQty: ReturnType<typeof parseStrictDecimal>;
+      lossValue: ReturnType<typeof parseStrictDecimal>;
+    }
+  >();
+  for (const doc of documents) {
+    summaryByDoc.set(doc.id, {
+      lineCount: 0,
+      totalQty: parseStrictDecimal("0"),
+      lossValue: parseStrictDecimal("0"),
+    });
+  }
+  for (const m of movementRows) {
+    const summary = summaryByDoc.get(m.documentId);
+    if (!summary) continue;
+    summary.lineCount += 1;
+    summary.totalQty = summary.totalQty.plus(
+      parseStrictDecimal(m.qtyDelta).abs(),
+    );
+    const costLoss = lossByMovement.get(m.id);
+    summary.lossValue = summary.lossValue.plus(
+      costLoss ?? parseStrictDecimal(m.valueDelta).abs(),
+    );
+  }
+
+  return documents.map((doc) => {
+    const summary = summaryByDoc.get(doc.id)!;
+    return {
+      id: doc.id,
+      documentCode: doc.code,
+      state: doc.state,
+      reason: doc.note,
+      postedAt: doc.postedAt ? doc.postedAt.toISOString() : null,
+      createdAt: doc.createdAt.toISOString(),
+      lineCount: summary.lineCount,
+      totalQty: summary.totalQty.toFixed(6),
+      lossValue: summary.lossValue.toFixed(6),
+    };
+  });
+}
+
+export async function listWasteDocuments(
+  db: ElixirDb,
+): Promise<WasteDocumentListItem[]> {
+  const documents = await db
+    .select()
+    .from(stockDocuments)
+    .where(eq(stockDocuments.type, "WASTE"))
+    .orderBy(desc(stockDocuments.createdAt), desc(stockDocuments.id))
+    .limit(50);
+  return buildWasteDocumentSummaries(db, documents);
+}
+
+export async function getWasteDocumentDetail(
+  db: ElixirDb,
+  documentId: string,
+): Promise<WasteDocumentDetail> {
+  const [doc] = await db
+    .select()
+    .from(stockDocuments)
+    .where(
+      and(
+        eq(stockDocuments.id, documentId),
+        eq(stockDocuments.type, "WASTE"),
+      ),
+    )
+    .limit(1);
+  if (!doc) {
+    throw new AppError(404, "NOT_FOUND", "Không tìm thấy chứng từ hủy hàng.");
+  }
+
+  const summary = (await buildWasteDocumentSummaries(db, [doc]))[0]!;
+  const movementRows = await db
+    .select({
+      movement: stockMovements,
+      lotCode: lots.code,
+      itemId: inventoryItems.id,
+      itemSku: inventoryItems.sku,
+      itemName: inventoryItems.name,
+      baseUnit: inventoryItems.baseUnit,
+    })
+    .from(stockMovements)
+    .innerJoin(lots, eq(stockMovements.lotId, lots.id))
+    .innerJoin(inventoryItems, eq(lots.itemId, inventoryItems.id))
+    .where(eq(stockMovements.documentId, documentId))
+    .orderBy(asc(stockMovements.lineNo), asc(stockMovements.id));
+
+  const movementIds = movementRows.map((r) => r.movement.id);
+  const costRows =
+    movementIds.length > 0
+      ? await db
+          .select({
+            stockMovementId: costEntries.stockMovementId,
+            signedValue: costEntries.signedValue,
+          })
+          .from(costEntries)
+          .where(inArray(costEntries.stockMovementId, movementIds))
+      : [];
+  const lossByMovement = new Map<string, ReturnType<typeof parseStrictDecimal>>();
+  for (const c of costRows) {
+    if (!c.stockMovementId) continue;
+    lossByMovement.set(
+      c.stockMovementId,
+      (lossByMovement.get(c.stockMovementId) ?? parseStrictDecimal("0")).plus(
+        parseStrictDecimal(c.signedValue),
+      ),
+    );
+  }
+
+  return {
+    ...summary,
+    lines: movementRows.map(({ movement, lotCode, itemId, itemSku, itemName, baseUnit }) => ({
+      id: movement.id,
+      lineNo: movement.lineNo,
+      lotId: movement.lotId,
+      lotCode,
+      itemId,
+      itemSku,
+      itemName,
+      baseUnit,
+      qty: parseStrictDecimal(movement.qtyDelta).abs().toFixed(6),
+      lossValue: (
+        lossByMovement.get(movement.id) ??
+        parseStrictDecimal(movement.valueDelta).abs()
+      ).toFixed(6),
+      occurredAt: movement.occurredAt.toISOString(),
+    })),
+  };
+}
+
+const MOVEMENT_TYPE_FILTER_MAP: Record<
+  string,
+  {
+    docType?: "RECEIPT" | "CONSUMPTION" | "PRODUCTION" | "WASTE" | "COUNT" | "REVERSAL";
+    deltaSign?: "POSITIVE" | "NEGATIVE";
+  }
+> = {
+  OPENING: { docType: "RECEIPT" },
+  PURCHASE_RECEIPT: { docType: "RECEIPT" },
+  PRODUCTION_IN: { docType: "PRODUCTION", deltaSign: "POSITIVE" },
+  PRODUCTION_OUT: { docType: "PRODUCTION", deltaSign: "NEGATIVE" },
+  ORDER_CONSUMPTION: { docType: "CONSUMPTION", deltaSign: "NEGATIVE" },
+  WASTE: { docType: "WASTE" },
+  COUNT_ADJUSTMENT: { docType: "COUNT" },
+  RETURN: { docType: "REVERSAL" },
+  RECEIPT: { docType: "RECEIPT" },
+  CONSUMPTION: { docType: "CONSUMPTION" },
+  PRODUCTION: { docType: "PRODUCTION" },
+  COUNT: { docType: "COUNT" },
+  REVERSAL: { docType: "REVERSAL" },
+};
+
+export async function listStockMovementsLedger(
+  db: ElixirDb,
+  filters: {
+    inventoryItemId?: string;
+    lotId?: string;
+    movementType?: string;
+  },
+): Promise<StockMovementLedgerItem[]> {
+  const conditions = [];
+  if (filters.inventoryItemId) {
+    conditions.push(eq(lots.itemId, filters.inventoryItemId));
+  }
+  if (filters.lotId) {
+    conditions.push(eq(stockMovements.lotId, filters.lotId));
+  }
+  if (filters.movementType) {
+    const mapping = MOVEMENT_TYPE_FILTER_MAP[filters.movementType];
+    if (!mapping) {
+      throw new AppError(
+        422,
+        "INVALID_INPUT",
+        "Loại biến động kho không hợp lệ.",
+      );
+    }
+    if (mapping.docType) {
+      conditions.push(eq(stockDocuments.type, mapping.docType));
+    }
+    if (mapping.deltaSign === "POSITIVE") {
+      conditions.push(sql`${stockMovements.qtyDelta} > 0`);
+    } else if (mapping.deltaSign === "NEGATIVE") {
+      conditions.push(sql`${stockMovements.qtyDelta} < 0`);
+    }
+  }
+
+  const rows = await db
+    .select({
+      movement: stockMovements,
+      documentCode: stockDocuments.code,
+      documentType: stockDocuments.type,
+      documentNote: stockDocuments.note,
+      lotCode: lots.code,
+      itemId: inventoryItems.id,
+      itemSku: inventoryItems.sku,
+      itemName: inventoryItems.name,
+      baseUnit: inventoryItems.baseUnit,
+    })
+    .from(stockMovements)
+    .innerJoin(stockDocuments, eq(stockMovements.documentId, stockDocuments.id))
+    .innerJoin(lots, eq(stockMovements.lotId, lots.id))
+    .innerJoin(inventoryItems, eq(lots.itemId, inventoryItems.id))
+    .where(conditions.length > 0 ? and(...conditions) : undefined)
+    .orderBy(desc(stockMovements.occurredAt), desc(stockMovements.id))
+    .limit(200);
+
+  const receiptDocIds = Array.from(
+    new Set(
+      rows
+        .filter((r) => r.documentType === "RECEIPT")
+        .map((r) => r.movement.documentId),
+    ),
+  );
+  const receiptRows =
+    receiptDocIds.length > 0
+      ? await db
+          .select({
+            id: goodsReceipts.id,
+            stockDocumentId: goodsReceipts.stockDocumentId,
+          })
+          .from(goodsReceipts)
+          .where(inArray(goodsReceipts.stockDocumentId, receiptDocIds))
+      : [];
+  const receiptByDocId = new Map(
+    receiptRows.map((r) => [r.stockDocumentId, r.id]),
+  );
+
+  const productionDocIds = Array.from(
+    new Set(
+      rows
+        .filter((r) => r.documentType === "PRODUCTION")
+        .map((r) => r.movement.documentId),
+    ),
+  );
+  const productionRows =
+    productionDocIds.length > 0
+      ? await db
+          .select({
+            id: productionBatches.id,
+            stockDocumentId: productionBatches.stockDocumentId,
+          })
+          .from(productionBatches)
+          .where(inArray(productionBatches.stockDocumentId, productionDocIds))
+      : [];
+  const productionByDocId = new Map(
+    productionRows.map((r) => [r.stockDocumentId, r.id]),
+  );
+
+  const countDocIds = Array.from(
+    new Set(
+      rows
+        .filter((r) => r.documentType === "COUNT")
+        .map((r) => r.movement.documentId),
+    ),
+  );
+  const countRows =
+    countDocIds.length > 0
+      ? await db
+          .select({
+            id: stockCounts.id,
+            stockDocumentId: stockCounts.stockDocumentId,
+          })
+          .from(stockCounts)
+          .where(inArray(stockCounts.stockDocumentId, countDocIds))
+      : [];
+  const countByDocId = new Map(
+    countRows
+      .filter((r) => r.stockDocumentId !== null)
+      .map((r) => [r.stockDocumentId!, r.id]),
+  );
+
+  return rows.map((r) => {
+    let sourceLink: string | null = null;
+    const docId = r.movement.documentId;
+    switch (r.documentType) {
+      case "RECEIPT": {
+        const receiptId = receiptByDocId.get(docId);
+        sourceLink = receiptId ? `/staff/inventory/receipts/${receiptId}` : null;
+        break;
+      }
+      case "PRODUCTION": {
+        const batchId = productionByDocId.get(docId);
+        sourceLink = batchId
+          ? `/staff/inventory/production/${batchId}`
+          : null;
+        break;
+      }
+      case "WASTE":
+        sourceLink = `/staff/inventory/waste/${docId}`;
+        break;
+      case "COUNT": {
+        const countId = countByDocId.get(docId);
+        sourceLink = countId ? `/staff/inventory/counts/${countId}` : null;
+        break;
+      }
+      case "CONSUMPTION":
+        sourceLink = "/staff/kds";
+        break;
+      default:
+        sourceLink = null;
+    }
+    return {
+      id: r.movement.id,
+      occurredAt: r.movement.occurredAt.toISOString(),
+      documentId: docId,
+      documentCode: r.documentCode,
+      documentType: r.documentType,
+      documentNote: r.documentNote,
+      lineNo: r.movement.lineNo,
+      lotId: r.movement.lotId,
+      lotCode: r.lotCode,
+      inventoryItemId: r.itemId,
+      itemSku: r.itemSku,
+      itemName: r.itemName,
+      baseUnit: r.baseUnit,
+      qtyDelta: r.movement.qtyDelta,
+      valueDelta: r.movement.valueDelta,
+      preparationAttemptId: r.movement.preparationAttemptId,
+      sourceLink,
+    };
   });
 }

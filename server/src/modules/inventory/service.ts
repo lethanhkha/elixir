@@ -5,6 +5,8 @@ import {
   InventoryItemUpdateSchema,
   SupplierCreateSchema,
   SupplierUpdateSchema,
+  type GoodsReceiptDetail,
+  type GoodsReceiptListItem,
   type GoodsReceiptResponse,
   type InventoryItemDetail,
   type InventoryItemSummary,
@@ -332,6 +334,146 @@ export async function createGoodsReceipt(
   });
 
   return { status: outcome.status, body: outcome.body };
+}
+
+export async function listGoodsReceipts(
+  db: DbOrTx,
+): Promise<GoodsReceiptListItem[]> {
+  const rows = await db
+    .select({
+      receipt: goodsReceipts,
+      documentCode: stockDocuments.code,
+      supplierName: suppliers.displayName,
+      receivedByName: users.displayName,
+    })
+    .from(goodsReceipts)
+    .innerJoin(
+      stockDocuments,
+      eq(goodsReceipts.stockDocumentId, stockDocuments.id),
+    )
+    .leftJoin(suppliers, eq(goodsReceipts.supplierId, suppliers.id))
+    .innerJoin(users, eq(goodsReceipts.receivedBy, users.id))
+    .orderBy(desc(goodsReceipts.receivedAt))
+    .limit(50);
+
+  if (rows.length === 0) return [];
+  const receiptIds = rows.map((r) => r.receipt.id);
+  const lineRows = await db
+    .select({
+      receiptId: goodsReceiptLines.receiptId,
+      qtyBase: goodsReceiptLines.qtyBase,
+      totalValue: goodsReceiptLines.totalValue,
+    })
+    .from(goodsReceiptLines)
+    .where(inArray(goodsReceiptLines.receiptId, receiptIds));
+
+  const summaryByReceipt = new Map<
+    string,
+    { count: number; qty: ReturnType<typeof parseStrictDecimal>; value: ReturnType<typeof parseStrictDecimal> }
+  >();
+  for (const line of lineRows) {
+    const current = summaryByReceipt.get(line.receiptId) ?? {
+      count: 0,
+      qty: parseStrictDecimal("0"),
+      value: parseStrictDecimal("0"),
+    };
+    current.count += 1;
+    current.qty = current.qty.plus(parseStrictDecimal(line.qtyBase));
+    current.value = current.value.plus(parseStrictDecimal(line.totalValue));
+    summaryByReceipt.set(line.receiptId, current);
+  }
+
+  return rows.map(({ receipt, documentCode, supplierName, receivedByName }) => {
+    const summary = summaryByReceipt.get(receipt.id);
+    return {
+      id: receipt.id,
+      documentId: receipt.stockDocumentId,
+      documentCode,
+      source: receipt.source,
+      supplierId: receipt.supplierId,
+      supplierName,
+      note: receipt.note,
+      receivedByName,
+      receivedAt: receipt.receivedAt.toISOString(),
+      lineCount: summary?.count ?? 0,
+      totalQty: (summary?.qty ?? parseStrictDecimal("0")).toFixed(6),
+      totalValue: (summary?.value ?? parseStrictDecimal("0")).toFixed(6),
+    };
+  });
+}
+
+export async function getGoodsReceiptDetail(
+  db: DbOrTx,
+  receiptId: string,
+): Promise<GoodsReceiptDetail> {
+  const [row] = await db
+    .select({
+      receipt: goodsReceipts,
+      documentCode: stockDocuments.code,
+      supplierName: suppliers.displayName,
+      receivedByName: users.displayName,
+    })
+    .from(goodsReceipts)
+    .innerJoin(
+      stockDocuments,
+      eq(goodsReceipts.stockDocumentId, stockDocuments.id),
+    )
+    .leftJoin(suppliers, eq(goodsReceipts.supplierId, suppliers.id))
+    .innerJoin(users, eq(goodsReceipts.receivedBy, users.id))
+    .where(eq(goodsReceipts.id, receiptId))
+    .limit(1);
+  if (!row) {
+    throw new AppError(404, "NOT_FOUND", "Không tìm thấy phiếu nhập kho.");
+  }
+
+  const lineRows = await db
+    .select({
+      line: goodsReceiptLines,
+      lotCode: lots.code,
+      itemSku: inventoryItems.sku,
+      itemName: inventoryItems.name,
+      baseUnit: inventoryItems.baseUnit,
+    })
+    .from(goodsReceiptLines)
+    .innerJoin(lots, eq(goodsReceiptLines.lotId, lots.id))
+    .innerJoin(inventoryItems, eq(goodsReceiptLines.itemId, inventoryItems.id))
+    .where(eq(goodsReceiptLines.receiptId, receiptId))
+    .orderBy(asc(goodsReceiptLines.id));
+
+  let totalQty = parseStrictDecimal("0");
+  let totalValue = parseStrictDecimal("0");
+  const lines = lineRows.map(({ line, lotCode, itemSku, itemName, baseUnit }) => {
+    totalQty = totalQty.plus(parseStrictDecimal(line.qtyBase));
+    totalValue = totalValue.plus(parseStrictDecimal(line.totalValue));
+    return {
+      id: line.id,
+      itemId: line.itemId,
+      itemSku,
+      itemName,
+      baseUnit,
+      lotId: line.lotId,
+      lotCode,
+      qtyBase: line.qtyBase,
+      totalValue: line.totalValue,
+      expiresAt: line.expiresAt ? line.expiresAt.toISOString() : null,
+    };
+  });
+
+  return {
+    id: row.receipt.id,
+    documentId: row.receipt.stockDocumentId,
+    documentCode: row.documentCode,
+    source: row.receipt.source,
+    supplierId: row.receipt.supplierId,
+    supplierName: row.supplierName,
+    note: row.receipt.note,
+    receivedByName: row.receivedByName,
+    receivedAt: row.receipt.receivedAt.toISOString(),
+    lineCount: lines.length,
+    totalQty: totalQty.toFixed(6),
+    totalValue: totalValue.toFixed(6),
+    lines,
+  };
 }
 
 export interface AttemptReservationInput {

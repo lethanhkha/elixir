@@ -7,6 +7,8 @@ import {
   CreditCard,
   LayoutGrid,
   Package,
+  Receipt,
+  ShieldCheck,
   Tag,
   Truck,
   UtensilsCrossed,
@@ -75,6 +77,38 @@ export function StaffHubPage() {
                   {activeShift
                     ? `Đang mở · Tồn dự kiến ${formatVnd(BigInt(activeShift.expectedCashVnd))}`
                     : "Chưa mở ca làm việc"}
+                </p>
+              </div>
+            </Link>
+
+            <Link
+              to="/staff/payments"
+              className="hairline-card flex flex-col justify-between p-5 transition hover:border-[var(--ink)]"
+            >
+              <Receipt className="h-6 w-6 text-[var(--ink)]" />
+              <div className="mt-4">
+                <p className="font-mono text-xs text-[var(--slate-muted)]">S10</p>
+                <h2 className="font-display text-lg font-bold">
+                  Sổ thanh toán & Đối soát
+                </h2>
+                <p className="mt-1 text-xs text-[var(--slate-muted)]">
+                  Tra cứu giao dịch, đối soát an toàn và in hóa đơn.
+                </p>
+              </div>
+            </Link>
+
+            <Link
+              to="/staff/approvals"
+              className="hairline-card flex flex-col justify-between p-5 transition hover:border-[var(--ink)]"
+            >
+              <ShieldCheck className="h-6 w-6 text-[var(--ink)]" />
+              <div className="mt-4">
+                <p className="font-mono text-xs text-[var(--slate-muted)]">S11</p>
+                <h2 className="font-display text-lg font-bold">
+                  Hàng đợi phê duyệt
+                </h2>
+                <p className="mt-1 text-xs text-[var(--slate-muted)]">
+                  Duyệt hoặc từ chối đề nghị hủy, làm lại, hoàn tiền & kiểm kê.
                 </p>
               </div>
             </Link>

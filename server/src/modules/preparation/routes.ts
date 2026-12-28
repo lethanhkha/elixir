@@ -10,9 +10,12 @@ import {
   cancelOrderUnit,
   deliverOrderUnit,
   getPreparationQueue,
+  listProductAvailability,
   markAttemptReady,
+  proposeUnitRemake,
   remakeOrderUnit,
   startAttempt,
+  toggleProductOutOfStock,
 } from "./service.js";
 
 export function createPreparationRoutes(opts: {
@@ -28,6 +31,33 @@ export function createPreparationRoutes(opts: {
     async (c) => {
       const items = await getPreparationQueue(opts.db);
       return c.json({ data: { items } });
+    },
+  );
+
+  router.get(
+    "/products",
+    requireRoles(["BARISTA", "CASHIER", "MANAGER", "OWNER"]),
+    async (c) => {
+      const data = await listProductAvailability(opts.db);
+      return c.json({ data });
+    },
+  );
+
+  router.post(
+    "/products/:id/out-of-stock",
+    requireCsrf(),
+    requireRoles(["BARISTA", "MANAGER", "OWNER"]),
+    async (c) => {
+      const body = await c.req.json().catch(() => ({}));
+      const staff = c.get("staffSession")!;
+      const data = await toggleProductOutOfStock(
+        opts.db,
+        c.req.param("id"),
+        staff.user.id,
+        body,
+        c.get("requestId"),
+      );
+      return c.json({ data });
     },
   );
 
@@ -131,6 +161,24 @@ export function createUnitRoutes(opts: {
       const body = await c.req.json().catch(() => null);
       const staff = c.get("staffSession")!;
       const data = await remakeOrderUnit(
+        opts.db,
+        c.req.param("id"),
+        staff.user.id,
+        body,
+        c.get("requestId"),
+      );
+      return c.json({ data }, 201);
+    },
+  );
+
+  router.post(
+    "/:id/remake-proposals",
+    requireCsrf(),
+    requireRoles(["BARISTA", "MANAGER", "OWNER"]),
+    async (c) => {
+      const body = await c.req.json().catch(() => null);
+      const staff = c.get("staffSession")!;
+      const data = await proposeUnitRemake(
         opts.db,
         c.req.param("id"),
         staff.user.id,
