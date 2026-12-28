@@ -505,6 +505,70 @@ async function seed() {
             { sizeCode: "BOTTLE", label: "Chai 330ml", basePriceVnd: 45000n },
           ],
         },
+        {
+          code: "DRINK-LOTUS-GOLD",
+          categoryCode: "CAT-FRUIT-TEA",
+          name: "Trà sen vàng củ năng",
+          description:
+            "Trà ô long thanh dịu kết hợp hạt sen vàng bùi béo, củ năng giòn sần sật và lớp kem sữa mịn.",
+          imageKey: "/images/products/tra-sen-vang.jpg",
+          flavorTone: "citrus",
+          isConfigurable: true,
+          temporarilyUnavailable: false,
+          sortOrder: 21,
+          variants: [
+            { sizeCode: "M", label: "Size M", basePriceVnd: 45000n },
+            { sizeCode: "L", label: "Size L", basePriceVnd: 52000n },
+          ],
+        },
+        {
+          code: "DRINK-LONGAN-LOTUS",
+          categoryCode: "CAT-FRUIT-TEA",
+          name: "Trà lài nhãn sen",
+          description:
+            "Trà lài Bảo Lộc thơm thanh hòa cùng nhãn lồng giòn ngọt và hạt sen tươi.",
+          imageKey: "/images/products/tra-lai-nhan-sen.jpg",
+          flavorTone: "botanical",
+          isConfigurable: true,
+          temporarilyUnavailable: false,
+          sortOrder: 22,
+          variants: [
+            { sizeCode: "M", label: "Size M", basePriceVnd: 45000n },
+            { sizeCode: "L", label: "Size L", basePriceVnd: 52000n },
+          ],
+        },
+        {
+          code: "DRINK-OOLONG-STRAWBERRY",
+          categoryCode: "CAT-FRUIT-TEA",
+          name: "Trà ô long dâu tươi",
+          description:
+            "Cốt trà ô long đậm hương kết hợp puree dâu tây Đà Lạt và lát dâu tươi chua ngọt cân bằng.",
+          imageKey: "/images/products/tra-olong-dau.jpg",
+          flavorTone: "citrus",
+          isConfigurable: true,
+          temporarilyUnavailable: false,
+          sortOrder: 23,
+          variants: [
+            { sizeCode: "M", label: "Size M", basePriceVnd: 48000n },
+            { sizeCode: "L", label: "Size L", basePriceVnd: 55000n },
+          ],
+        },
+        {
+          code: "DRINK-PINEAPPLE-PALM",
+          categoryCode: "CAT-FRUIT-TEA",
+          name: "Trà lài đác thơm",
+          description:
+            "Trà nhài ủ lạnh thanh mát cùng dứa mật ngọt thơm và hạt đác dẻo giòn tự nhiên.",
+          imageKey: "/images/products/tra-lai-dac-thom.jpg",
+          flavorTone: "mango",
+          isConfigurable: true,
+          temporarilyUnavailable: false,
+          sortOrder: 24,
+          variants: [
+            { sizeCode: "M", label: "Size M", basePriceVnd: 46000n },
+            { sizeCode: "L", label: "Size L", basePriceVnd: 54000n },
+          ],
+        },
       ];
 
       for (const p of productSeeds) {

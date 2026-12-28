@@ -18,15 +18,15 @@ test.describe("Elixir Slice A1 — C01, C02 & S01 End-to-End", () => {
     await expect(page).toHaveURL(/\/menu$/);
   });
 
-  test("C02 menu loads 20 real products, searches without diacritics, persists cart across reload, and has no overflow at 360px", async ({
+  test("C02 menu loads 24 real products, searches without diacritics, persists cart across reload, and has no overflow at 360px", async ({
     page,
   }) => {
     await page.setViewportSize({ width: 360, height: 800 });
     await page.goto("/menu");
 
-    // 20 seeded products rendered
+    // 24 seeded products rendered
     await expect(page.locator("[data-testid^='product-card-']")).toHaveCount(
-      20,
+      24,
     );
 
     // Diacritic-insensitive search
