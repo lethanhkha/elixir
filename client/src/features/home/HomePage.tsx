@@ -1,11 +1,10 @@
 import type { PublicMenuResponse } from "@elixir/contracts";
 import { formatVnd } from "@elixir/domain";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, ArrowRight, Pause, Play } from "lucide-react";
+import { ArrowLeft, ArrowRight, Move3d, Pause, Play } from "lucide-react";
 import {
   AnimatePresence,
   motion,
-  useMotionValueEvent,
   useReducedMotion,
   useScroll,
   useTransform,
@@ -23,11 +22,19 @@ import { ElixirHeader } from "../../components/ElixirHeader";
 import { ProductImage } from "../../components/ProductImage";
 import { apiFetch } from "../../lib/api";
 
-const FlavorBurst3DCanvas = lazy(() =>
-  import("./FlavorBurst3DCanvas").then((m) => ({
-    default: m.FlavorBurst3DCanvas,
+const ScrollFlight3DStage = lazy(() =>
+  import("./ScrollFlight3DStage").then((m) => ({
+    default: m.ScrollFlight3DStage,
   })),
 );
+
+const TONE_COLOR_MAP: Record<string, string> = {
+  mango: "#E3A33E",
+  espresso: "#563B2E",
+  avocado: "#899D58",
+  citrus: "#E88A38",
+  botanical: "#5A7A58",
+};
 
 const EDITORIAL_EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
 
@@ -117,71 +124,66 @@ const CRAFT_CHAPTERS: CraftChapter[] = [
 function HeroArtwork({
   slide,
   reducedMotion,
-  scrollProgress,
+  flightEnabled,
 }: {
   slide: HeroSlide;
   reducedMotion: boolean;
-  scrollProgress: number;
+  flightEnabled: boolean;
 }) {
   return (
     <div
-      className="relative flex h-[280px] items-center justify-center border border-[var(--hairline)] bg-[var(--stone-tint)]/55 p-6 sm:h-[340px]"
-      aria-label={`Minh họa ${slide.flavorName}`}
+      data-cup-anchor="hero"
+      className="relative flex h-[300px] cursor-grab select-none items-center justify-center border border-[var(--hairline)] bg-[var(--stone-tint)]/35 p-6 active:cursor-grabbing sm:h-[360px]"
+      aria-label={`Khu vực tương tác 3D ${slide.flavorName}`}
     >
       <div
         className="pointer-events-none absolute inset-4 border border-[var(--hairline)]"
         aria-hidden="true"
       />
-      <motion.div
-        key={slide.id}
-        initial={reducedMotion ? false : { opacity: 0, scale: 0.94, y: 10 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={reducedMotion ? undefined : { opacity: 0, scale: 0.96, y: -8 }}
-        transition={{ duration: 0.55, ease: EDITORIAL_EASE }}
-        className="relative flex w-full flex-col items-center gap-2 text-center"
-      >
-        {!reducedMotion ? (
-          <Suspense
-            fallback={
-              <div
-                className="flex h-44 w-44 items-center justify-center rounded-full border border-[var(--ink)]/20 sm:h-52 sm:w-52"
-                style={{
-                  background: `radial-gradient(circle at 32% 28%, #FFFDF8 0%, ${slide.flavorColor} 58%, #232720 140%)`,
-                }}
-              >
-                <span className="border border-[var(--cream)]/60 bg-[var(--ink)]/85 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--cream)]">
-                  {slide.flavorName}
-                </span>
-              </div>
-            }
-          >
-            <FlavorBurst3DCanvas
-              flavorColor={slide.flavorColor}
-              flavorName={slide.flavorName}
-              slideId={slide.id}
-              scrollProgress={scrollProgress}
-            />
-          </Suspense>
-        ) : (
+      {reducedMotion ? (
+        <div
+          className="relative flex h-44 w-44 items-center justify-center rounded-full border border-[var(--ink)]/20 shadow-none sm:h-52 sm:w-52"
+          style={{
+            background: `radial-gradient(circle at 32% 28%, #FFFDF8 0%, ${slide.flavorColor} 58%, #232720 140%)`,
+          }}
+        >
           <div
-            className="relative flex h-44 w-44 items-center justify-center rounded-full border border-[var(--ink)]/20 shadow-none sm:h-52 sm:w-52"
-            style={{
-              background: `radial-gradient(circle at 32% 28%, #FFFDF8 0%, ${slide.flavorColor} 58%, #232720 140%)`,
-            }}
-          >
-            <div
-              className="absolute inset-3 rounded-full border border-white/25"
-              aria-hidden="true"
-            />
-            <span className="relative max-w-[74%] border border-[var(--cream)]/60 bg-[var(--ink)]/85 px-2.5 py-1 text-center text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--cream)]">
-              {slide.flavorName}
-            </span>
+            className="absolute inset-3 rounded-full border border-white/25"
+            aria-hidden="true"
+          />
+          <span className="relative max-w-[74%] border border-[var(--cream)]/60 bg-[var(--ink)]/85 px-2.5 py-1 text-center text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--cream)]">
+            {slide.flavorName}
+          </span>
+        </div>
+      ) : (
+        <div className="pointer-events-none relative flex h-full w-full flex-col items-center justify-end pb-1 text-center">
+          {!flightEnabled && (
+            <div className="mb-2 flex h-full w-full items-center justify-center">
+              <Suspense
+                fallback={
+                  <div
+                    className="h-36 w-36 rounded-full border border-[var(--ink)]/20"
+                    style={{
+                      background: `radial-gradient(circle at 32% 28%, #FFFDF8 0%, ${slide.flavorColor} 58%, #232720 140%)`,
+                    }}
+                  />
+                }
+              >
+                <ScrollFlight3DStage
+                  flavorColor={slide.flavorColor}
+                  flavorName={slide.flavorName}
+                  toneId={slide.id}
+                  flightEnabled={false}
+                />
+              </Suspense>
+            </div>
+          )}
+          <div className="flex items-center gap-2 text-[11px] font-medium text-[var(--slate-muted)]">
+            <Move3d className="h-3.5 w-3.5 text-[var(--coral)]" />
+            <span>Kéo xoay 360° · {slide.notes}</span>
           </div>
-        )}
-        <p className="text-xs font-medium text-[var(--slate-muted)]">
-          {slide.notes}
-        </p>
-      </motion.div>
+        </div>
+      )}
     </div>
   );
 }
@@ -245,10 +247,17 @@ function CraftChapterRow({
       </div>
 
       <div
-        className={`md:col-span-5 ${
+        className={`relative md:col-span-5 ${
           imageOnRight ? "md:order-1" : "md:order-2"
         }`}
       >
+        <div
+          data-cup-anchor={`chapter-${index + 1}`}
+          aria-hidden="true"
+          className={`pointer-events-none hidden h-40 w-40 lg:block ${
+            imageOnRight ? "mb-4 mr-auto" : "mb-4 ml-auto"
+          }`}
+        />
         <motion.p {...reveal(0)} className="eyebrow">
           {chapter.number} · ELIXIR CRAFT
         </motion.p>
@@ -314,21 +323,13 @@ export function HomePage() {
   const [activeIndex, setActiveIndex] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
   const [isHoverOrFocus, setIsHoverOrFocus] = useState(false);
+  const [flightEnabled, setFlightEnabled] = useState(true);
+  const [hoveredFlavor, setHoveredFlavor] = useState<{
+    color: string;
+    name: string;
+    tone: string;
+  } | null>(null);
   const heroRef = useRef<HTMLElement | null>(null);
-  const [heroScrollProgress, setHeroScrollProgress] = useState(0);
-
-  const { scrollYProgress: heroScrollYProgress } = useScroll({
-    target: heroRef,
-    offset: ["start start", "end start"],
-  });
-
-  useMotionValueEvent(heroScrollYProgress, "change", (latest) => {
-    if (prefersReducedMotion) return;
-    const clamped = Number.isFinite(latest)
-      ? Math.min(1, Math.max(0, latest))
-      : 0;
-    setHeroScrollProgress(clamped);
-  });
 
   const effectivePaused = prefersReducedMotion || isPaused || isHoverOrFocus;
 
@@ -354,9 +355,24 @@ export function HomePage() {
   });
 
   const slide = HERO_SLIDES[activeIndex] ?? HERO_SLIDES[0]!;
+  const stageColor = hoveredFlavor?.color ?? slide.flavorColor;
+  const stageName = hoveredFlavor?.name ?? slide.flavorName;
+  const stageTone = hoveredFlavor?.tone ?? slide.id;
 
   return (
-    <div className="min-h-screen bg-[var(--cream)] text-[var(--ink)]">
+    <div className="relative min-h-screen bg-[var(--cream)] text-[var(--ink)]">
+      {/* Full-viewport fixed Three.js Scroll-Flight 3D Stage (desktop >= 1024px) */}
+      {!prefersReducedMotion && flightEnabled && (
+        <Suspense fallback={null}>
+          <ScrollFlight3DStage
+            flavorColor={stageColor}
+            flavorName={stageName}
+            toneId={stageTone}
+            flightEnabled={flightEnabled}
+          />
+        </Suspense>
+      )}
+
       <ElixirHeader />
 
       <main className="mx-auto max-w-6xl px-4 pb-16 pt-6 sm:pt-10">
@@ -448,14 +464,11 @@ export function HomePage() {
               </div>
 
               <div className="md:col-span-6">
-                <AnimatePresence mode="wait">
-                  <HeroArtwork
-                    key={slide.id}
-                    slide={slide}
-                    reducedMotion={prefersReducedMotion}
-                    scrollProgress={heroScrollProgress}
-                  />
-                </AnimatePresence>
+                <HeroArtwork
+                  slide={slide}
+                  reducedMotion={prefersReducedMotion}
+                  flightEnabled={flightEnabled}
+                />
               </div>
             </div>
 
@@ -504,26 +517,40 @@ export function HomePage() {
                 })}
               </div>
 
-              <button
-                type="button"
-                onClick={() => setIsPaused((p) => !p)}
-                disabled={prefersReducedMotion}
-                className="inline-flex items-center gap-1.5 border border-[var(--hairline)] px-3 py-1.5 text-xs font-medium text-[var(--ink)] hover:bg-[var(--stone-tint)] disabled:opacity-60"
-              >
-                {effectivePaused ? (
-                  <>
-                    <Play className="h-3.5 w-3.5" />
+              <div className="flex items-center gap-2">
+                {!prefersReducedMotion && (
+                  <button
+                    type="button"
+                    onClick={() => setFlightEnabled((v) => !v)}
+                    className="hidden items-center gap-1.5 border border-[var(--hairline)] px-3 py-1.5 text-xs font-medium text-[var(--ink)] hover:bg-[var(--stone-tint)] lg:inline-flex"
+                  >
+                    <Move3d className="h-3.5 w-3.5 text-[var(--coral)]" />
                     <span>
-                      {prefersReducedMotion ? "Tự chuyển đã tắt" : "Tiếp tục"}
+                      {flightEnabled ? "3D bay theo cuộn: Bật" : "3D bay theo cuộn: Tắt"}
                     </span>
-                  </>
-                ) : (
-                  <>
-                    <Pause className="h-3.5 w-3.5" />
-                    <span>Tạm dừng</span>
-                  </>
+                  </button>
                 )}
-              </button>
+                <button
+                  type="button"
+                  onClick={() => setIsPaused((p) => !p)}
+                  disabled={prefersReducedMotion}
+                  className="inline-flex items-center gap-1.5 border border-[var(--hairline)] px-3 py-1.5 text-xs font-medium text-[var(--ink)] hover:bg-[var(--stone-tint)] disabled:opacity-60"
+                >
+                  {effectivePaused ? (
+                    <>
+                      <Play className="h-3.5 w-3.5" />
+                      <span>
+                        {prefersReducedMotion ? "Tự chuyển đã tắt" : "Tiếp tục"}
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <Pause className="h-3.5 w-3.5" />
+                      <span>Tạm dừng</span>
+                    </>
+                  )}
+                </button>
+              </div>
             </div>
           </div>
         </section>
@@ -539,16 +566,26 @@ export function HomePage() {
               <h2 className="mt-1 font-display text-2xl font-bold sm:text-3xl">
                 5 nhóm đồ uống tại quầy<span className="text-[var(--coral)]">.</span>
               </h2>
+              <p className="mt-1 text-xs text-[var(--slate-muted)]">
+                Di chuột vào từng món để xem ly 3D đổi vị trực tiếp.
+              </p>
             </div>
-            <Link
-              to="/menu"
-              className="inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--ink)] no-underline hover:underline"
-            >
-              <span>Mở toàn bộ menu</span>
-              <span className="text-[var(--coral)]" aria-hidden="true">
-                →
-              </span>
-            </Link>
+            <div className="flex items-center gap-6">
+              <div
+                data-cup-anchor="shelves"
+                aria-hidden="true"
+                className="pointer-events-none hidden h-24 w-24 lg:block"
+              />
+              <Link
+                to="/menu"
+                className="inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--ink)] no-underline hover:underline"
+              >
+                <span>Mở toàn bộ menu</span>
+                <span className="text-[var(--coral)]" aria-hidden="true">
+                  →
+                </span>
+              </Link>
+            </div>
           </div>
 
           {isLoading ? (
@@ -584,6 +621,24 @@ export function HomePage() {
                         <Link
                           key={prod.id}
                           to={`/menu?product=${encodeURIComponent(prod.id)}`}
+                          onMouseEnter={() =>
+                            setHoveredFlavor({
+                              color:
+                                TONE_COLOR_MAP[prod.flavorTone] ?? "#E3A33E",
+                              name: prod.name,
+                              tone: prod.flavorTone,
+                            })
+                          }
+                          onMouseLeave={() => setHoveredFlavor(null)}
+                          onFocus={() =>
+                            setHoveredFlavor({
+                              color:
+                                TONE_COLOR_MAP[prod.flavorTone] ?? "#E3A33E",
+                              name: prod.name,
+                              tone: prod.flavorTone,
+                            })
+                          }
+                          onBlur={() => setHoveredFlavor(null)}
                           className="hairline-card group flex items-center justify-between gap-4 p-4 text-[var(--ink)] no-underline transition-colors hover:bg-[var(--stone-tint)]/45"
                         >
                           <ProductImage
@@ -618,6 +673,37 @@ export function HomePage() {
               ))}
             </div>
           )}
+        </section>
+
+        {/* Finale CTA landing stage for the floating 3D cup */}
+        <section
+          aria-label="Khám phá thực đơn Elixir"
+          className="hairline-card mt-20 grid items-center gap-6 bg-[var(--stone-tint)]/40 p-8 md:grid-cols-12"
+        >
+          <div className="md:col-span-7">
+            <p className="eyebrow">ELIXIR · SẴN SÀNG PHỤC VỤ</p>
+            <h2 className="mt-2 font-display text-3xl font-extrabold sm:text-4xl">
+              Chọn vị của bạn hôm nay<span className="text-[var(--coral)]">.</span>
+            </h2>
+            <p className="mt-3 max-w-md text-sm text-[var(--slate-muted)]">
+              Đặt trước lấy ngay hoặc quét mã QR tại bàn. Tùy chỉnh mức đường,
+              đá và topping theo đúng gu của riêng bạn.
+            </p>
+            <Link
+              to="/menu"
+              className="mt-6 inline-flex items-center gap-2 bg-[var(--ink)] px-6 py-3 text-sm font-semibold text-[var(--cream)] no-underline transition-opacity hover:opacity-90"
+            >
+              <span>Khám phá toàn bộ Menu</span>
+              <span className="text-[var(--coral)]" aria-hidden="true">
+                →
+              </span>
+            </Link>
+          </div>
+          <div
+            data-cup-anchor="finale"
+            aria-hidden="true"
+            className="pointer-events-none hidden h-48 md:col-span-5 lg:block"
+          />
         </section>
       </main>
     </div>
