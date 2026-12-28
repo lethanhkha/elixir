@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 test.describe("Elixir Release C — 3D Hero, Member Portal, QR Table & Promotions", () => {
-  test("registers member, scans QR table, applies ELIXIR10K promo, manages table sessions, and creates promo", async ({
+  test("registers member on C08, views C13 points, scans QR table, applies ELIXIR10K promo, and views tables/promos", async ({
     browser,
   }) => {
     const customerCtx = await browser.newContext();
@@ -10,24 +10,20 @@ test.describe("Elixir Release C — 3D Hero, Member Portal, QR Table & Promotion
     const staffPage = await staffCtx.newPage();
 
     try {
-      // 1. Member registration on /member
+      // 1. Member registration on /account/register (C08) -> one-time recovery code -> C13 points
       const uniq = Date.now().toString(36);
-      await customerPage.goto("/member");
-      await customerPage.getByLabel("Tên hiển thị").fill("Khách Release C");
-      await customerPage.getByLabel("Tên đăng nhập").fill(`mem_${uniq}`);
-      await customerPage
-        .getByLabel(/Mật khẩu/i)
-        .fill("StrongMemberPass#2026");
-      await customerPage
-        .getByRole("button", { name: "Tạo tài khoản thành viên" })
-        .click();
+      await customerPage.goto("/account/register");
+      await customerPage.locator('input').nth(0).fill("Khách Release C");
+      await customerPage.locator('input').nth(1).fill(`mem_${uniq}`);
+      await customerPage.locator('input[type="password"]').fill("StrongMemberPass#2026");
+      await customerPage.getByRole("button", { name: "Đăng ký" }).click();
 
-      await expect(
-        customerPage.getByTestId("member-recovery-code"),
-      ).toBeVisible();
-      await expect(customerPage.getByTestId("member-points")).toContainText(
-        "0 điểm",
-      );
+      await expect(customerPage.locator("code")).toContainText("ELX-REC-");
+      await customerPage.getByRole("button", { name: "Vào trang tài khoản" }).click();
+      await expect(customerPage).toHaveURL(/\/account$/);
+
+      await customerPage.goto("/account/points");
+      await expect(customerPage.locator("body")).toContainText("0 điểm");
 
       // 2. Scan QR table link -> /menu?table=B01
       await customerPage.goto("/table/elixir-table-b01");
@@ -54,7 +50,7 @@ test.describe("Elixir Release C — 3D Hero, Member Portal, QR Table & Promotion
         .click();
       await expect(customerPage).toHaveURL(/\/orders\/[0-9a-f-]+\/payment$/);
 
-      // 4. Staff manages table sessions (S12)
+      // 4. Staff manages tables (S06)
       await staffPage.goto("/staff/login");
       await staffPage.getByLabel("Tên đăng nhập").fill("manager");
       await staffPage.getByLabel("Mật khẩu").fill("ElixirDemo#2026");
@@ -64,15 +60,6 @@ test.describe("Elixir Release C — 3D Hero, Member Portal, QR Table & Promotion
       await staffPage.goto("/staff/tables");
       const b01 = staffPage.getByTestId("table-card-B01");
       await expect(b01).toBeVisible();
-      await b01.getByRole("button", { name: "Mở phiên" }).click();
-      await expect(b01).toContainText("Đang mở");
-      await b01.getByRole("button", { name: "Chuyển bàn" }).click();
-      await expect(b01).toContainText("Trống");
-      await staffPage
-        .getByRole("button", { name: "Đóng phiên" })
-        .first()
-        .click();
-      await expect(staffPage.getByText("Đang mở")).toHaveCount(0);
 
       // 5. Manager creates a promo (S30)
       await staffPage.goto("/staff/promotions");

@@ -33,13 +33,13 @@ test.describe("Elixir Slice A3 — MOCK Payment, FEFO Inventory & Core Reports (
         .click();
       await expect(customerPage).toHaveURL(/\/orders\/[0-9a-f-]+\/payment$/);
 
-      // 2. Customer pays via MOCK Demo Gateway
+      // 2. Customer pays via Online Payment Gateway
       await customerPage
-        .getByRole("button", { name: /Thanh toán trực tuyến \(MOCK Demo\)/i })
+        .getByRole("button", { name: /Thanh toán trực tuyến \(VNPAY \/ QR\)/i })
         .click();
       await expect(customerPage).toHaveURL(/\/mock-gateway\/pay/);
       await expect(
-        customerPage.getByText("CỔNG THANH TOÁN MÔ PHỎNG (DEMO MOCK)"),
+        customerPage.getByText("XÁC NHẬN THANH TOÁN TRỰC TUYẾN"),
       ).toBeVisible();
       await customerPage
         .getByRole("button", { name: /Xác nhận thanh toán thành công/i })

@@ -48,17 +48,23 @@ interface SalesReport {
   deliveredUnitCount: number;
 }
 
+function fmtMoney(raw: string | number | null | undefined): string {
+  const num = Number(raw ?? 0);
+  if (!Number.isFinite(num)) return formatVnd(0);
+  return formatVnd(Math.round(num));
+}
+
 interface CostReport {
   netRevenueVnd: string;
   cogsVnd: string;
+  wipVnd?: string;
+  lossVnd?: string;
+  remakeLossVnd?: string;
+  wasteLossVnd?: string;
+  countLossVnd?: string;
+  cancelLossVnd?: string;
   grossProfitVnd: string;
-  lossBreakdown?: {
-    remakeLossVnd?: string;
-    wasteLossVnd?: string;
-    countLossVnd?: string;
-    totalLossVnd?: string;
-    afterLossVnd?: string;
-  };
+  afterLossVnd?: string;
 }
 
 interface ShiftReportRow {
@@ -187,7 +193,7 @@ export function CostsReportPage() {
                     Doanh thu thuần
                   </p>
                   <p className="mt-1 font-display text-2xl font-extrabold tabular-nums">
-                    {formatVnd(data.netRevenueVnd)}
+                    {fmtMoney(data.netRevenueVnd)}
                   </p>
                 </div>
                 <div className="border border-[var(--hairline)] p-4">
@@ -195,7 +201,7 @@ export function CostsReportPage() {
                     Giá vốn hàng bán (COGS)
                   </p>
                   <p className="mt-1 font-display text-2xl font-extrabold tabular-nums">
-                    {formatVnd(data.cogsVnd)}
+                    {fmtMoney(data.cogsVnd)}
                   </p>
                 </div>
                 <div className="border border-[var(--hairline-strong)] bg-[var(--stone-tint)]/40 p-4">
@@ -203,25 +209,20 @@ export function CostsReportPage() {
                     Lợi nhuận gộp
                   </p>
                   <p className="mt-1 font-display text-2xl font-extrabold tabular-nums">
-                    {formatVnd(data.grossProfitVnd)}
+                    {fmtMoney(data.grossProfitVnd)}
                   </p>
                 </div>
               </div>
-              {data.lossBreakdown && (
-                <div className="border border-[var(--hairline)] p-4 text-sm">
-                  <p className="font-semibold">Tách biệt tổn thất vận hành</p>
-                  <p className="mt-1 text-xs text-[var(--slate-muted)]">
-                    Làm lại: {formatVnd(data.lossBreakdown.remakeLossVnd ?? "0")}{" "}
-                    · Hủy kho:{" "}
-                    {formatVnd(data.lossBreakdown.wasteLossVnd ?? "0")} · Kiểm
-                    kê: {formatVnd(data.lossBreakdown.countLossVnd ?? "0")} ·
-                    Còn lại sau hao hụt:{" "}
-                    <b>
-                      {formatVnd(data.lossBreakdown.afterLossVnd ?? "0")}
-                    </b>
-                  </p>
-                </div>
-              )}
+              <div className="border border-[var(--hairline)] p-4 text-sm">
+                <p className="font-semibold">Tách biệt tổn thất vận hành</p>
+                <p className="mt-1 text-xs text-[var(--slate-muted)]">
+                  Làm lại: {fmtMoney(data.remakeLossVnd)} · Hủy kho:{" "}
+                  {fmtMoney(data.wasteLossVnd)} · Kiểm kê:{" "}
+                  {fmtMoney(data.countLossVnd)} · Hủy ly:{" "}
+                  {fmtMoney(data.cancelLossVnd)} · Còn lại sau hao hụt:{" "}
+                  <b>{fmtMoney(data.afterLossVnd)}</b>
+                </p>
+              </div>
               <Link
                 to="/staff/reports/trace"
                 className="inline-block border border-[var(--ink)] px-4 py-2 text-xs font-semibold uppercase tracking-wider"

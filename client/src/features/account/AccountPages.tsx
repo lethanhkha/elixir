@@ -8,6 +8,11 @@ import { ProductImage } from "../../components/ProductImage";
 import { apiFetch } from "../../lib/api";
 import { useCartStore } from "../menu/cartStore";
 
+async function accountFetch<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await apiFetch<{ data: T }>(path, init);
+  return res.data;
+}
+
 interface MemberProfile {
   customerId: string;
   displayName: string;
@@ -93,7 +98,7 @@ export function AccountLoginPage() {
 
   const mutation = useMutation({
     mutationFn: () =>
-      apiFetch("/api/v1/auth/login", {
+      accountFetch("/api/v1/auth/login", {
         method: "POST",
         body: JSON.stringify({ username, password }),
       }),
@@ -180,7 +185,7 @@ export function AccountRegisterPage() {
 
   const mutation = useMutation({
     mutationFn: () =>
-      apiFetch<{ recoveryCode: string }>("/api/v1/auth/register", {
+      accountFetch<{ recoveryCode: string }>("/api/v1/auth/register", {
         method: "POST",
         body: JSON.stringify({ displayName, username, password }),
       }),
@@ -300,7 +305,7 @@ export function AccountRecoverPage() {
 
   const mutation = useMutation({
     mutationFn: () =>
-      apiFetch("/api/v1/auth/recover", {
+      accountFetch("/api/v1/auth/recover", {
         method: "POST",
         body: JSON.stringify({ username, recoveryCode, newPassword }),
       }),
@@ -403,13 +408,13 @@ export function AccountProfilePage() {
 
   const profileQuery = useQuery({
     queryKey: ["me-profile"],
-    queryFn: () => apiFetch<MemberProfile>("/api/v1/me/profile"),
+    queryFn: () => accountFetch<MemberProfile>("/api/v1/me/profile"),
     retry: false,
   });
 
   const changePwdMutation = useMutation({
     mutationFn: () =>
-      apiFetch("/api/v1/me/change-password", {
+      accountFetch("/api/v1/me/change-password", {
         method: "POST",
         body: JSON.stringify({ currentPassword, newPassword }),
       }),
@@ -423,7 +428,7 @@ export function AccountProfilePage() {
 
   const regenMutation = useMutation({
     mutationFn: () =>
-      apiFetch<{ recoveryCode: string }>(
+      accountFetch<{ recoveryCode: string }>(
         "/api/v1/me/recovery-code/regenerate",
         { method: "POST" },
       ),
@@ -586,7 +591,7 @@ export function AccountProfilePage() {
 export function AccountOrdersPage() {
   const { data } = useQuery({
     queryKey: ["me-orders"],
-    queryFn: () => apiFetch<MemberOrderRow[]>("/api/v1/me/orders"),
+    queryFn: () => accountFetch<MemberOrderRow[]>("/api/v1/me/orders"),
   });
 
   return (
@@ -644,12 +649,12 @@ export function AccountDrinksPage() {
   const { addItem } = useCartStore();
   const { data } = useQuery({
     queryKey: ["me-saved-drinks"],
-    queryFn: () => apiFetch<SavedDrinkRow[]>("/api/v1/me/saved-drinks"),
+    queryFn: () => accountFetch<SavedDrinkRow[]>("/api/v1/me/saved-drinks"),
   });
 
   const deleteMutation = useMutation({
     mutationFn: (id: string) =>
-      apiFetch(`/api/v1/me/saved-drinks/${id}`, { method: "DELETE" }),
+      accountFetch(`/api/v1/me/saved-drinks/${id}`, { method: "DELETE" }),
     onSuccess: () =>
       queryClient.invalidateQueries({ queryKey: ["me-saved-drinks"] }),
   });
@@ -743,7 +748,7 @@ export function AccountDrinksPage() {
 export function AccountPointsPage() {
   const { data } = useQuery({
     queryKey: ["me-loyalty"],
-    queryFn: () => apiFetch<LoyaltyData>("/api/v1/me/loyalty"),
+    queryFn: () => accountFetch<LoyaltyData>("/api/v1/me/loyalty"),
   });
 
   return (
