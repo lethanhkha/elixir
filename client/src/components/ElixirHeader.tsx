@@ -7,7 +7,7 @@ export function ElixirHeader() {
         ELIXIR · FLAVOR LAB · 07:30 – 22:00 · Phục vụ tại bàn & Mang đi
       </div>
 
-      <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4">
+      <div className="mx-auto flex h-14 max-w-[1440px] items-center justify-between px-4 sm:px-6 lg:px-10">
         <Link
           to="/"
           className="flex items-center gap-2.5 text-[var(--ink)] no-underline"

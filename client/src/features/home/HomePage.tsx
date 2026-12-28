@@ -270,30 +270,32 @@ function CraftStorySection({
   return (
     <section
       aria-label="Câu chuyện pha chế Elixir"
-      className="mt-16 scroll-mt-28"
+      className="w-full scroll-mt-28 border-b border-[var(--hairline)] bg-[var(--stone-tint)]/30 py-14 lg:py-20"
     >
-      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[var(--hairline)] pb-4">
-        <div>
-          <p className="eyebrow">ELIXIR · CRAFT STORY</p>
-          <h2 className="mt-1 font-display text-2xl font-bold sm:text-3xl">
-            Từ nguyên liệu đến ly nước<span className="text-[var(--coral)]">.</span>
-          </h2>
+      <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-10">
+        <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[var(--hairline)] pb-4">
+          <div>
+            <p className="eyebrow">ELIXIR · CRAFT STORY</p>
+            <h2 className="mt-1 font-display text-2xl font-bold sm:text-3xl">
+              Từ nguyên liệu đến ly nước<span className="text-[var(--coral)]">.</span>
+            </h2>
+          </div>
+          <p className="max-w-sm text-sm text-[var(--slate-muted)]">
+            Ba chương ngắn về cách Elixir giữ trọn vị tươi ngon trong từng ly phục
+            vụ mỗi ngày.
+          </p>
         </div>
-        <p className="max-w-sm text-sm text-[var(--slate-muted)]">
-          Ba chương ngắn về cách Elixir giữ trọn vị tươi ngon trong từng ly phục
-          vụ mỗi ngày.
-        </p>
-      </div>
 
-      <div className="mt-8 grid items-start gap-6 md:grid-cols-3">
-        {CRAFT_CHAPTERS.map((chapter, index) => (
-          <CraftChapterRow
-            key={chapter.number}
-            chapter={chapter}
-            index={index}
-            reducedMotion={reducedMotion}
-          />
-        ))}
+        <div className="mt-8 grid items-start gap-6 md:grid-cols-3 lg:gap-8">
+          {CRAFT_CHAPTERS.map((chapter, index) => (
+            <CraftChapterRow
+              key={chapter.number}
+              chapter={chapter}
+              index={index}
+              reducedMotion={reducedMotion}
+            />
+          ))}
+        </div>
       </div>
     </section>
   );
@@ -351,8 +353,8 @@ export function HomePage() {
 
       <ElixirHeader />
 
-      <main className="mx-auto max-w-6xl px-4 pb-16 pt-6 sm:pt-10">
-        {/* C01 Single Full-Width Flavor Burst Hero */}
+      <main className="w-full">
+        {/* C01 Full-Bleed Flavor Burst Hero */}
         <section
           ref={heroRef}
           aria-label="Chiến dịch nổi bật Elixir Flavor Burst"
@@ -365,7 +367,7 @@ export function HomePage() {
             if (e.key === "ArrowRight") goNext();
             if (e.key === "ArrowLeft") goPrev();
           }}
-          className="hairline-card relative overflow-hidden p-5 sm:p-8"
+          className="relative w-full overflow-hidden border-b border-[var(--hairline)]"
         >
           {/* Dynamic ambient color-shifting wash behind the hero */}
           <div
@@ -391,7 +393,7 @@ export function HomePage() {
             </AnimatePresence>
           </div>
 
-          <div className="relative z-10">
+          <div className="relative z-10 mx-auto max-w-[1440px] px-4 py-8 sm:px-6 sm:py-12 lg:px-10 lg:py-14">
             <div className="grid items-center gap-8 md:grid-cols-12">
               <div className="md:col-span-6">
                 <AnimatePresence mode="wait">
@@ -403,7 +405,7 @@ export function HomePage() {
                     transition={{ duration: 0.42, ease: EDITORIAL_EASE }}
                   >
                     <p className="eyebrow mb-3">{slide.eyebrow}</p>
-                    <h1 className="font-display text-4xl font-extrabold leading-[1.08] text-[var(--ink)] sm:text-5xl">
+                    <h1 className="font-display text-4xl font-extrabold leading-[1.06] text-[var(--ink)] sm:text-5xl lg:text-6xl">
                       {slide.title}
                       <span className="text-[var(--coral)]">.</span>
                     </h1>
@@ -535,7 +537,10 @@ export function HomePage() {
         <CraftStorySection reducedMotion={prefersReducedMotion} />
 
         {/* 5 Product Shelves — Hero 3D cup flies straight onto the matching drink photo */}
-        <section id="product-shelves" className="mt-16 space-y-8">
+        <section
+          id="product-shelves"
+          className="mx-auto max-w-[1440px] space-y-8 px-4 py-14 sm:px-6 lg:px-10 lg:py-20"
+        >
           <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[var(--hairline)] pb-4">
             <div>
               <p className="eyebrow">ELIXIR · PHA CHÚT KHÁC BIỆT</p>
@@ -582,7 +587,7 @@ export function HomePage() {
                         Xem nhóm →
                       </Link>
                     </div>
-                    <div className="grid gap-4 sm:grid-cols-2">
+                    <div className="grid gap-4 sm:grid-cols-2 lg:gap-5">
                       {cat.products.map((prod) => {
                         const minPrice = Math.min(
                           ...prod.variants.map((v) => v.basePriceVnd),
@@ -643,27 +648,29 @@ export function HomePage() {
         {/* Finale CTA banner */}
         <section
           aria-label="Khám phá thực đơn Elixir"
-          className="hairline-card mt-20 flex flex-col items-start justify-between gap-6 bg-[var(--stone-tint)]/40 p-8 sm:flex-row sm:items-center"
+          className="w-full border-t border-[var(--hairline)] bg-[var(--stone-tint)]/45"
         >
-          <div className="max-w-xl">
-            <p className="eyebrow">ELIXIR · SẴN SÀNG PHỤC VỤ</p>
-            <h2 className="mt-2 font-display text-3xl font-extrabold sm:text-4xl">
-              Chọn vị của bạn hôm nay<span className="text-[var(--coral)]">.</span>
-            </h2>
-            <p className="mt-3 text-sm text-[var(--slate-muted)]">
-              Đặt trước lấy ngay hoặc quét mã QR tại bàn. Tùy chỉnh mức đường,
-              đá và topping theo đúng gu của riêng bạn.
-            </p>
+          <div className="mx-auto flex max-w-[1440px] flex-col items-start justify-between gap-6 px-4 py-14 sm:flex-row sm:items-center sm:px-6 lg:px-10 lg:py-16">
+            <div className="max-w-xl">
+              <p className="eyebrow">ELIXIR · SẴN SÀNG PHỤC VỤ</p>
+              <h2 className="mt-2 font-display text-3xl font-extrabold sm:text-4xl">
+                Chọn vị của bạn hôm nay<span className="text-[var(--coral)]">.</span>
+              </h2>
+              <p className="mt-3 text-sm text-[var(--slate-muted)]">
+                Đặt trước lấy ngay hoặc quét mã QR tại bàn. Tùy chỉnh mức đường,
+                đá và topping theo đúng gu của riêng bạn.
+              </p>
+            </div>
+            <Link
+              to="/menu"
+              className="inline-flex shrink-0 items-center gap-2 bg-[var(--ink)] px-6 py-3 text-sm font-semibold text-[var(--cream)] no-underline transition-opacity hover:opacity-90"
+            >
+              <span>Khám phá toàn bộ Menu</span>
+              <span className="text-[var(--coral)]" aria-hidden="true">
+                →
+              </span>
+            </Link>
           </div>
-          <Link
-            to="/menu"
-            className="inline-flex shrink-0 items-center gap-2 bg-[var(--ink)] px-6 py-3 text-sm font-semibold text-[var(--cream)] no-underline transition-opacity hover:opacity-90"
-          >
-            <span>Khám phá toàn bộ Menu</span>
-            <span className="text-[var(--coral)]" aria-hidden="true">
-              →
-            </span>
-          </Link>
         </section>
       </main>
     </div>
