@@ -19,8 +19,15 @@ import {
 } from "./operations.js";
 import {
   createGoodsReceipt,
+  createInventoryItem,
+  createSupplier,
+  getInventoryItemDetail,
+  getSupplierDetail,
   listInventoryItems,
   listInventoryLots,
+  listSuppliers,
+  updateInventoryItem,
+  updateSupplier,
 } from "./service.js";
 
 export function createInventoryRoutes(opts: {
@@ -35,6 +42,111 @@ export function createInventoryRoutes(opts: {
     requireRoles(["INVENTORY", "MANAGER", "OWNER"]),
     async (c) => {
       const data = await listInventoryItems(opts.db);
+      return c.json({ data });
+    },
+  );
+
+  router.post(
+    "/items",
+    requireCsrf(),
+    requireRoles(["INVENTORY", "MANAGER", "OWNER"]),
+    async (c) => {
+      const body = await c.req.json().catch(() => null);
+      const staff = c.get("staffSession")!;
+      const data = await createInventoryItem(
+        opts.db,
+        staff.user.id,
+        body,
+        c.get("requestId"),
+      );
+      return c.json({ data }, 201);
+    },
+  );
+
+  router.get(
+    "/items/:id",
+    requireRoles(["INVENTORY", "MANAGER", "OWNER"]),
+    async (c) => {
+      const staff = c.get("staffSession")!;
+      const canViewCosts = staff.user.roles.some(
+        (role) => role === "MANAGER" || role === "OWNER",
+      );
+      const data = await getInventoryItemDetail(
+        opts.db,
+        c.req.param("id"),
+        canViewCosts,
+      );
+      return c.json({ data });
+    },
+  );
+
+  router.patch(
+    "/items/:id",
+    requireCsrf(),
+    requireRoles(["INVENTORY", "MANAGER", "OWNER"]),
+    async (c) => {
+      const body = await c.req.json().catch(() => null);
+      const staff = c.get("staffSession")!;
+      const data = await updateInventoryItem(
+        opts.db,
+        staff.user.id,
+        c.req.param("id"),
+        body,
+        c.get("requestId"),
+      );
+      return c.json({ data });
+    },
+  );
+
+  router.get(
+    "/suppliers",
+    requireRoles(["INVENTORY", "MANAGER", "OWNER"]),
+    async (c) => {
+      const data = await listSuppliers(opts.db);
+      return c.json({ data });
+    },
+  );
+
+  router.post(
+    "/suppliers",
+    requireCsrf(),
+    requireRoles(["INVENTORY", "MANAGER", "OWNER"]),
+    async (c) => {
+      const body = await c.req.json().catch(() => null);
+      const staff = c.get("staffSession")!;
+      const data = await createSupplier(
+        opts.db,
+        staff.user.id,
+        body,
+        c.get("requestId"),
+      );
+      return c.json({ data }, 201);
+    },
+  );
+
+  router.get(
+    "/suppliers/:id",
+    requireRoles(["INVENTORY", "MANAGER", "OWNER"]),
+    async (c) => {
+      const data = await getSupplierDetail(opts.db, c.req.param("id"));
+      return c.json({ data });
+    },
+  );
+
+  router.patch(
+    "/suppliers/:id",
+    requireCsrf(),
+    requireRoles(["INVENTORY", "MANAGER", "OWNER"]),
+    async (c) => {
+      const body = await c.req.json().catch(() => null);
+      const staff = c.get("staffSession")!;
+      const data = await updateSupplier(
+        opts.db,
+        staff.user.id,
+        c.req.param("id"),
+        body,
+        c.get("requestId"),
+      );
       return c.json({ data });
     },
   );

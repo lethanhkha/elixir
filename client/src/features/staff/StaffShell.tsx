@@ -66,7 +66,10 @@ export function StaffShell({ title, children }: StaffShellProps) {
     { to: "/staff/kds", label: "KDS Pha chế", end: false },
     { to: "/staff/tables", label: "Bàn QR", end: false },
     { to: "/staff/shifts", label: "Ca làm việc", end: false },
+    { to: "/staff/catalog", label: "Menu", end: false },
     { to: "/staff/inventory", label: "Kho FEFO", end: false },
+    { to: "/staff/inventory/items", label: "Nguyên liệu", end: false },
+    { to: "/staff/suppliers", label: "Nhà cung cấp", end: false },
     { to: "/staff/promotions", label: "Khuyến mãi", end: false },
     { to: "/staff/reports", label: "Báo cáo", end: false },
   ];

@@ -6,7 +6,10 @@ import {
   Coffee,
   CreditCard,
   LayoutGrid,
+  Package,
   Tag,
+  Truck,
+  UtensilsCrossed,
   Wallet,
 } from "lucide-react";
 import { Link } from "react-router-dom";
@@ -86,6 +89,58 @@ export function StaffHubPage() {
                 <h2 className="font-display text-lg font-bold">Kho FEFO</h2>
                 <p className="mt-1 text-xs text-[var(--slate-muted)]">
                   Theo dõi lô, hạn dùng và tạo phiếu nhập kho.
+                </p>
+              </div>
+            </Link>
+
+            <Link
+              to="/staff/catalog"
+              className="hairline-card flex flex-col justify-between p-5 transition hover:border-[var(--ink)]"
+            >
+              <UtensilsCrossed className="h-6 w-6 text-[var(--ink)]" />
+              <div className="mt-4">
+                <p className="font-mono text-xs text-[var(--slate-muted)]">
+                  S12–S13
+                </p>
+                <h2 className="font-display text-lg font-bold">Quản lý Menu</h2>
+                <p className="mt-1 text-xs text-[var(--slate-muted)]">
+                  Thêm món, ảnh, size, giá bán và nhóm tùy chọn.
+                </p>
+              </div>
+            </Link>
+
+            <Link
+              to="/staff/inventory/items"
+              className="hairline-card flex flex-col justify-between p-5 transition hover:border-[var(--ink)]"
+            >
+              <Package className="h-6 w-6 text-[var(--ink)]" />
+              <div className="mt-4">
+                <p className="font-mono text-xs text-[var(--slate-muted)]">
+                  S15–S16
+                </p>
+                <h2 className="font-display text-lg font-bold">
+                  Danh mục nguyên liệu
+                </h2>
+                <p className="mt-1 text-xs text-[var(--slate-muted)]">
+                  Quản lý SKU, đơn vị và xem tồn kho theo lô FEFO.
+                </p>
+              </div>
+            </Link>
+
+            <Link
+              to="/staff/suppliers"
+              className="hairline-card flex flex-col justify-between p-5 transition hover:border-[var(--ink)]"
+            >
+              <Truck className="h-6 w-6 text-[var(--ink)]" />
+              <div className="mt-4">
+                <p className="font-mono text-xs text-[var(--slate-muted)]">
+                  S17
+                </p>
+                <h2 className="font-display text-lg font-bold">
+                  Nhà cung cấp
+                </h2>
+                <p className="mt-1 text-xs text-[var(--slate-muted)]">
+                  Hồ sơ đối tác và lịch sử phiếu nhập hàng.
                 </p>
               </div>
             </Link>

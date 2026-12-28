@@ -12,6 +12,11 @@ export const InventoryItemSummarySchema = z.object({
   totalAvailableQty: z.string(),
   totalRemainingValue: z.string(),
   isLowStock: z.boolean(),
+  perishable: z.boolean(),
+  active: z.boolean(),
+  version: z.number().int(),
+  createdAt: z.string().datetime(),
+  updatedAt: z.string().datetime(),
 });
 export type InventoryItemSummary = z.infer<typeof InventoryItemSummarySchema>;
 

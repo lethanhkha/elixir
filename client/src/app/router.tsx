@@ -56,6 +56,36 @@ const InventoryPage = lazy(() =>
     default: m.InventoryPage,
   })),
 );
+const CatalogPage = lazy(() =>
+  import("../features/staff/catalog/CatalogPage").then((m) => ({
+    default: m.CatalogPage,
+  })),
+);
+const ProductEditorPage = lazy(() =>
+  import("../features/staff/catalog/ProductEditorPage").then((m) => ({
+    default: m.ProductEditorPage,
+  })),
+);
+const RecipeEditorPage = lazy(() =>
+  import("../features/staff/catalog/RecipeEditorPage").then((m) => ({
+    default: m.RecipeEditorPage,
+  })),
+);
+const InventoryItemsPage = lazy(() =>
+  import("../features/staff/inventory/InventoryItemsPage").then((m) => ({
+    default: m.InventoryItemsPage,
+  })),
+);
+const InventoryItemDetailPage = lazy(() =>
+  import("../features/staff/inventory/InventoryItemDetailPage").then((m) => ({
+    default: m.InventoryItemDetailPage,
+  })),
+);
+const SuppliersPage = lazy(() =>
+  import("../features/staff/inventory/SuppliersPage").then((m) => ({
+    default: m.SuppliersPage,
+  })),
+);
 const ReportsPage = lazy(() =>
   import("../features/staff/reports/ReportsPage").then((m) => ({
     default: m.ReportsPage,
@@ -168,6 +198,62 @@ export function AppRouter() {
           element={
             <Suspense fallback={<StaffLoadingFallback />}>
               <InventoryPage />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/staff/catalog"
+          element={
+            <Suspense fallback={<StaffLoadingFallback />}>
+              <CatalogPage />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/staff/catalog/new"
+          element={
+            <Suspense fallback={<StaffLoadingFallback />}>
+              <ProductEditorPage />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/staff/catalog/:id"
+          element={
+            <Suspense fallback={<StaffLoadingFallback />}>
+              <ProductEditorPage />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/staff/recipes/:id"
+          element={
+            <Suspense fallback={<StaffLoadingFallback />}>
+              <RecipeEditorPage />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/staff/inventory/items"
+          element={
+            <Suspense fallback={<StaffLoadingFallback />}>
+              <InventoryItemsPage />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/staff/inventory/items/:id"
+          element={
+            <Suspense fallback={<StaffLoadingFallback />}>
+              <InventoryItemDetailPage />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/staff/suppliers"
+          element={
+            <Suspense fallback={<StaffLoadingFallback />}>
+              <SuppliersPage />
             </Suspense>
           }
         />

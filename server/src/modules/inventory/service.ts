@@ -1,9 +1,16 @@
 import crypto from "node:crypto";
 import {
   CreateGoodsReceiptRequestSchema,
+  InventoryItemCreateSchema,
+  InventoryItemUpdateSchema,
+  SupplierCreateSchema,
+  SupplierUpdateSchema,
   type GoodsReceiptResponse,
+  type InventoryItemDetail,
   type InventoryItemSummary,
   type LotSummary,
+  type SupplierDetail,
+  type SupplierDto,
 } from "@elixir/contracts";
 import {
   allocateFefoLots,
@@ -11,7 +18,7 @@ import {
   type FefoLotCandidate,
   parseStrictDecimal,
 } from "@elixir/domain";
-import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import {
   costEntries,
   goodsReceiptLines,
@@ -22,10 +29,11 @@ import {
   stockMovements,
   stockReservations,
   suppliers,
+  users,
 } from "../../../db/schema/index.js";
 import { recordAudit } from "../../platform/audit.js";
 import type { ElixirDb } from "../../platform/db.js";
-import { AppError } from "../../platform/errors.js";
+import { AppError, isPgUniqueViolation } from "../../platform/errors.js";
 import { type DbOrTx, withIdempotency } from "../../platform/idempotency.js";
 
 function toFefoCandidate(lot: typeof lots.$inferSelect): FefoLotCandidate {
@@ -75,6 +83,11 @@ export async function listInventoryItems(
       totalAvailableQty: avail.toFixed(6),
       totalRemainingValue: totalVal.toFixed(6),
       isLowStock: avail.lte(threshold),
+      perishable: item.perishable,
+      active: item.active,
+      version: item.version,
+      createdAt: item.createdAt.toISOString(),
+      updatedAt: item.updatedAt.toISOString(),
     };
   });
 }
@@ -610,4 +623,492 @@ export async function consumeReservationsForAttempt(
   });
 
   return { totalCost };
+}
+
+/* -------------------------------------------------------------------------- */
+/*                     Phase 8 — Inventory item CRUD/detail                   */
+/* -------------------------------------------------------------------------- */
+
+function parseInput<T>(
+  parser: { safeParse: (value: unknown) => { success: true; data: T } | { success: false } },
+  rawInput: unknown,
+  message: string,
+): T {
+  const parsed = parser.safeParse(rawInput);
+  if (!parsed.success) {
+    throw new AppError(422, "INVALID_INPUT", message);
+  }
+  return parsed.data;
+}
+
+async function getInventoryItemSummaryRow(
+  db: DbOrTx,
+  itemId: string,
+): Promise<InventoryItemSummary> {
+  const items = await listInventoryItems(db);
+  const found = items.find((item) => item.id === itemId);
+  if (!found) {
+    throw new AppError(404, "NOT_FOUND", "Không tìm thấy nguyên liệu.");
+  }
+  return found;
+}
+
+export async function createInventoryItem(
+  db: ElixirDb,
+  actorUserId: string,
+  rawInput: unknown,
+  requestId: string,
+): Promise<InventoryItemSummary> {
+  const input = parseInput(
+    InventoryItemCreateSchema,
+    rawInput,
+    "Dữ liệu nguyên liệu không hợp lệ.",
+  );
+  try {
+    const itemId = await db.transaction(async (tx) => {
+      const [row] = await tx
+        .insert(inventoryItems)
+        .values({
+          sku: input.sku,
+          name: input.name,
+          baseUnit: input.baseUnit,
+          kind: input.kind,
+          lowStockThreshold: String(input.lowStockThreshold),
+          perishable: input.perishable,
+          active: input.active,
+        })
+        .returning();
+      if (!row) {
+        throw new AppError(500, "INTERNAL_ERROR", "Không thể tạo nguyên liệu.");
+      }
+      await recordAudit(tx, {
+        actorUserId,
+        action: "INVENTORY_ITEM_CREATED",
+        objectType: "inventory_item",
+        objectId: row.id,
+        requestId,
+        safeChanges: {
+          sku: row.sku,
+          name: row.name,
+          baseUnit: row.baseUnit,
+          kind: row.kind,
+        },
+      });
+      return row.id;
+    });
+    return getInventoryItemSummaryRow(db, itemId);
+  } catch (err) {
+    if (isPgUniqueViolation(err)) {
+      throw new AppError(409, "SKU_EXISTS", "Mã SKU nguyên liệu đã tồn tại.");
+    }
+    throw err;
+  }
+}
+
+export async function updateInventoryItem(
+  db: ElixirDb,
+  actorUserId: string,
+  itemId: string,
+  rawInput: unknown,
+  requestId: string,
+): Promise<InventoryItemSummary> {
+  const input = parseInput(
+    InventoryItemUpdateSchema,
+    rawInput,
+    "Dữ liệu cập nhật nguyên liệu không hợp lệ.",
+  );
+  try {
+    await db.transaction(async (tx) => {
+      const [existing] = await tx
+        .select()
+        .from(inventoryItems)
+        .where(eq(inventoryItems.id, itemId))
+        .limit(1);
+      if (!existing) {
+        throw new AppError(404, "NOT_FOUND", "Không tìm thấy nguyên liệu.");
+      }
+      await tx
+        .update(inventoryItems)
+        .set({
+          ...(input.sku !== undefined ? { sku: input.sku } : {}),
+          ...(input.name !== undefined ? { name: input.name } : {}),
+          ...(input.baseUnit !== undefined ? { baseUnit: input.baseUnit } : {}),
+          ...(input.kind !== undefined ? { kind: input.kind } : {}),
+          ...(input.lowStockThreshold !== undefined
+            ? { lowStockThreshold: String(input.lowStockThreshold) }
+            : {}),
+          ...(input.perishable !== undefined
+            ? { perishable: input.perishable }
+            : {}),
+          ...(input.active !== undefined ? { active: input.active } : {}),
+          version: existing.version + 1,
+          updatedAt: new Date(),
+        })
+        .where(eq(inventoryItems.id, itemId));
+      await recordAudit(tx, {
+        actorUserId,
+        action: "INVENTORY_ITEM_UPDATED",
+        objectType: "inventory_item",
+        objectId: itemId,
+        requestId,
+        safeChanges: input as Record<string, unknown>,
+      });
+    });
+    return getInventoryItemSummaryRow(db, itemId);
+  } catch (err) {
+    if (isPgUniqueViolation(err)) {
+      throw new AppError(409, "SKU_EXISTS", "Mã SKU nguyên liệu đã tồn tại.");
+    }
+    throw err;
+  }
+}
+
+export async function getInventoryItemDetail(
+  db: DbOrTx,
+  itemId: string,
+  canViewCosts: boolean,
+): Promise<InventoryItemDetail> {
+  const [item] = await db
+    .select()
+    .from(inventoryItems)
+    .where(eq(inventoryItems.id, itemId))
+    .limit(1);
+  if (!item) {
+    throw new AppError(404, "NOT_FOUND", "Không tìm thấy nguyên liệu.");
+  }
+
+  const nowMs = Date.now();
+  const itemLots = await db
+    .select()
+    .from(lots)
+    .where(eq(lots.itemId, itemId))
+    .orderBy(
+      sql`${lots.expiresAt} ASC NULLS LAST`,
+      asc(lots.receivedAt),
+      asc(lots.id),
+    );
+
+  let onHand = parseStrictDecimal("0");
+  let reserved = parseStrictDecimal("0");
+  let totalValue = parseStrictDecimal("0");
+  for (const lot of itemLots) {
+    onHand = onHand.plus(parseStrictDecimal(lot.remainingQty));
+    reserved = reserved.plus(parseStrictDecimal(lot.reservedQty));
+    totalValue = totalValue.plus(parseStrictDecimal(lot.remainingValue));
+  }
+  const available = onHand.minus(reserved);
+  const threshold = parseStrictDecimal(item.lowStockThreshold);
+
+  const movementRows = await db
+    .select({
+      movement: stockMovements,
+      documentCode: stockDocuments.code,
+      documentType: stockDocuments.type,
+      lotCode: lots.code,
+    })
+    .from(stockMovements)
+    .innerJoin(stockDocuments, eq(stockMovements.documentId, stockDocuments.id))
+    .innerJoin(lots, eq(stockMovements.lotId, lots.id))
+    .where(eq(lots.itemId, itemId))
+    .orderBy(desc(stockMovements.occurredAt), desc(stockMovements.id))
+    .limit(50);
+
+  return {
+    id: item.id,
+    sku: item.sku,
+    name: item.name,
+    baseUnit: item.baseUnit,
+    kind: item.kind,
+    lowStockThreshold: item.lowStockThreshold,
+    perishable: item.perishable,
+    active: item.active,
+    version: item.version,
+    createdAt: item.createdAt.toISOString(),
+    updatedAt: item.updatedAt.toISOString(),
+    onHandQty: onHand.toFixed(6),
+    reservedQty: reserved.toFixed(6),
+    availableQty: available.toFixed(6),
+    isLowStock: available.lte(threshold),
+    canViewCosts,
+    ...(canViewCosts
+      ? { totalRemainingValue: totalValue.toFixed(6) }
+      : {}),
+    lots: itemLots.map((lot) => {
+      const lotAvailable = parseStrictDecimal(lot.remainingQty).minus(
+        parseStrictDecimal(lot.reservedQty),
+      );
+      const isExpired =
+        lot.expiresAt !== null && lot.expiresAt.getTime() <= nowMs;
+      const remainingQtyNum = Number(lot.remainingQty);
+      const unitCostVnd =
+        remainingQtyNum > 0
+          ? Number(lot.remainingValue) / remainingQtyNum
+          : 0;
+      return {
+        id: lot.id,
+        code: lot.code,
+        receivedAt: lot.receivedAt.toISOString(),
+        expiresAt: lot.expiresAt ? lot.expiresAt.toISOString() : null,
+        initialQty: lot.initialQty,
+        remainingQty: lot.remainingQty,
+        reservedQty: lot.reservedQty,
+        availableQty: lotAvailable.toFixed(6),
+        state: lot.state,
+        isExpired,
+        ...(canViewCosts
+          ? {
+              unitCostVnd: Math.round(unitCostVnd * 100) / 100,
+              remainingValue: lot.remainingValue,
+            }
+          : {}),
+      };
+    }),
+    recentMovements: movementRows.map(({ movement, documentCode, documentType, lotCode }) => ({
+      id: movement.id,
+      occurredAt: movement.occurredAt.toISOString(),
+      documentId: movement.documentId,
+      documentCode,
+      documentType,
+      lotId: movement.lotId,
+      lotCode,
+      qtyDelta: movement.qtyDelta,
+      ...(canViewCosts ? { valueDelta: movement.valueDelta } : {}),
+    })),
+  };
+}
+
+/* -------------------------------------------------------------------------- */
+/*                             Supplier CRUD/detail                           */
+/* -------------------------------------------------------------------------- */
+
+export async function listSuppliers(db: DbOrTx): Promise<SupplierDto[]> {
+  const rows = await db
+    .select()
+    .from(suppliers)
+    .orderBy(asc(suppliers.displayName), asc(suppliers.code));
+  const receiptRows = await db
+    .select({ supplierId: goodsReceipts.supplierId })
+    .from(goodsReceipts);
+  const countBySupplier = new Map<string, number>();
+  for (const receipt of receiptRows) {
+    if (!receipt.supplierId) continue;
+    countBySupplier.set(
+      receipt.supplierId,
+      (countBySupplier.get(receipt.supplierId) ?? 0) + 1,
+    );
+  }
+  return rows.map((row) => ({
+    id: row.id,
+    code: row.code,
+    displayName: row.displayName,
+    active: row.active,
+    contactNote: row.contactNote,
+    createdAt: row.createdAt.toISOString(),
+    receiptCount: countBySupplier.get(row.id) ?? 0,
+  }));
+}
+
+export async function createSupplier(
+  db: ElixirDb,
+  actorUserId: string,
+  rawInput: unknown,
+  requestId: string,
+): Promise<SupplierDto> {
+  const input = parseInput(
+    SupplierCreateSchema,
+    rawInput,
+    "Dữ liệu nhà cung cấp không hợp lệ.",
+  );
+  try {
+    const created = await db.transaction(async (tx) => {
+      const [row] = await tx
+        .insert(suppliers)
+        .values({
+          code: input.code,
+          displayName: input.displayName,
+          contactNote: input.contactNote?.trim() ? input.contactNote.trim() : null,
+          active: input.active,
+        })
+        .returning();
+      if (!row) {
+        throw new AppError(500, "INTERNAL_ERROR", "Không thể tạo nhà cung cấp.");
+      }
+      await recordAudit(tx, {
+        actorUserId,
+        action: "SUPPLIER_CREATED",
+        objectType: "supplier",
+        objectId: row.id,
+        requestId,
+        safeChanges: { code: row.code, displayName: row.displayName },
+      });
+      return row;
+    });
+    return {
+      id: created.id,
+      code: created.code,
+      displayName: created.displayName,
+      active: created.active,
+      contactNote: created.contactNote,
+      createdAt: created.createdAt.toISOString(),
+      receiptCount: 0,
+    };
+  } catch (err) {
+    if (isPgUniqueViolation(err)) {
+      throw new AppError(409, "CODE_EXISTS", "Mã nhà cung cấp đã tồn tại.");
+    }
+    throw err;
+  }
+}
+
+export async function updateSupplier(
+  db: ElixirDb,
+  actorUserId: string,
+  supplierId: string,
+  rawInput: unknown,
+  requestId: string,
+): Promise<SupplierDto> {
+  const input = parseInput(
+    SupplierUpdateSchema,
+    rawInput,
+    "Dữ liệu cập nhật nhà cung cấp không hợp lệ.",
+  );
+  try {
+    const updated = await db.transaction(async (tx) => {
+      const [existing] = await tx
+        .select()
+        .from(suppliers)
+        .where(eq(suppliers.id, supplierId))
+        .limit(1);
+      if (!existing) {
+        throw new AppError(404, "NOT_FOUND", "Không tìm thấy nhà cung cấp.");
+      }
+      const [row] = await tx
+        .update(suppliers)
+        .set({
+          ...(input.code !== undefined ? { code: input.code } : {}),
+          ...(input.displayName !== undefined
+            ? { displayName: input.displayName }
+            : {}),
+          ...(input.contactNote !== undefined
+            ? {
+                contactNote: input.contactNote?.trim()
+                  ? input.contactNote.trim()
+                  : null,
+              }
+            : {}),
+          ...(input.active !== undefined ? { active: input.active } : {}),
+        })
+        .where(eq(suppliers.id, supplierId))
+        .returning();
+      if (!row) {
+        throw new AppError(
+          500,
+          "INTERNAL_ERROR",
+          "Không thể cập nhật nhà cung cấp.",
+        );
+      }
+      await recordAudit(tx, {
+        actorUserId,
+        action: "SUPPLIER_UPDATED",
+        objectType: "supplier",
+        objectId: row.id,
+        requestId,
+        safeChanges: input as Record<string, unknown>,
+      });
+      return row;
+    });
+    const receiptRows = await db
+      .select({ id: goodsReceipts.id })
+      .from(goodsReceipts)
+      .where(eq(goodsReceipts.supplierId, supplierId));
+    return {
+      id: updated.id,
+      code: updated.code,
+      displayName: updated.displayName,
+      active: updated.active,
+      contactNote: updated.contactNote,
+      createdAt: updated.createdAt.toISOString(),
+      receiptCount: receiptRows.length,
+    };
+  } catch (err) {
+    if (isPgUniqueViolation(err)) {
+      throw new AppError(409, "CODE_EXISTS", "Mã nhà cung cấp đã tồn tại.");
+    }
+    throw err;
+  }
+}
+
+export async function getSupplierDetail(
+  db: DbOrTx,
+  supplierId: string,
+): Promise<SupplierDetail> {
+  const [supplier] = await db
+    .select()
+    .from(suppliers)
+    .where(eq(suppliers.id, supplierId))
+    .limit(1);
+  if (!supplier) {
+    throw new AppError(404, "NOT_FOUND", "Không tìm thấy nhà cung cấp.");
+  }
+  const receiptRows = await db
+    .select({
+      receipt: goodsReceipts,
+      documentCode: stockDocuments.code,
+      receivedByName: users.displayName,
+    })
+    .from(goodsReceipts)
+    .innerJoin(
+      stockDocuments,
+      eq(goodsReceipts.stockDocumentId, stockDocuments.id),
+    )
+    .innerJoin(users, eq(goodsReceipts.receivedBy, users.id))
+    .where(eq(goodsReceipts.supplierId, supplierId))
+    .orderBy(desc(goodsReceipts.receivedAt));
+
+  const receiptIds = receiptRows.map((r) => r.receipt.id);
+  const lineRows =
+    receiptIds.length > 0
+      ? await db
+          .select()
+          .from(goodsReceiptLines)
+          .where(inArray(goodsReceiptLines.receiptId, receiptIds))
+      : [];
+  const statsByReceipt = new Map<
+    string,
+    { count: number; total: ReturnType<typeof parseStrictDecimal> }
+  >();
+  for (const line of lineRows) {
+    const current = statsByReceipt.get(line.receiptId) ?? {
+      count: 0,
+      total: parseStrictDecimal("0"),
+    };
+    current.count += 1;
+    current.total = current.total.plus(parseStrictDecimal(line.totalValue));
+    statsByReceipt.set(line.receiptId, current);
+  }
+
+  return {
+    id: supplier.id,
+    code: supplier.code,
+    displayName: supplier.displayName,
+    active: supplier.active,
+    contactNote: supplier.contactNote,
+    createdAt: supplier.createdAt.toISOString(),
+    receiptCount: receiptRows.length,
+    receipts: receiptRows.map(({ receipt, documentCode, receivedByName }) => {
+      const stats = statsByReceipt.get(receipt.id);
+      return {
+        id: receipt.id,
+        source: receipt.source,
+        note: receipt.note,
+        receivedAt: receipt.receivedAt.toISOString(),
+        receivedBy: receipt.receivedBy,
+        receivedByName,
+        stockDocumentId: receipt.stockDocumentId,
+        documentCode,
+        lineCount: stats?.count ?? 0,
+        totalValue: (stats?.total ?? parseStrictDecimal("0")).toFixed(6),
+      };
+    }),
+  };
 }

@@ -3,6 +3,10 @@ import { Hono } from "hono";
 import { cors } from "hono/cors";
 import type pg from "pg";
 import { createApprovalRoutes } from "./modules/approvals/routes.js";
+import {
+  createStaffCatalogRoutes,
+  createStaffRecipeRoutes,
+} from "./modules/catalog/admin-routes.js";
 import { createCatalogRoutes } from "./modules/catalog/routes.js";
 import { createMeRoutes, createMemberAuthRoutes } from "./modules/members/routes.js";
 import { createPromotionRoutes } from "./modules/promotions/routes.js";
@@ -110,6 +114,14 @@ export function createApp(opts: CreateAppOptions) {
     await next();
     c.header("Cache-Control", "no-store");
   });
+  app.use("/api/v1/staff/catalog/*", async (c, next) => {
+    await next();
+    c.header("Cache-Control", "no-store");
+  });
+  app.use("/api/v1/staff/recipes/*", async (c, next) => {
+    await next();
+    c.header("Cache-Control", "no-store");
+  });
   app.use("/api/v1/reports/*", async (c, next) => {
     await next();
     c.header("Cache-Control", "no-store");
@@ -163,6 +175,20 @@ export function createApp(opts: CreateAppOptions) {
   );
 
   app.route("/api/v1/catalog", createCatalogRoutes(opts.db));
+  app.route(
+    "/api/v1/staff/catalog",
+    createStaffCatalogRoutes({
+      db: opts.db,
+      sessionCookieName: opts.sessionCookieName,
+    }),
+  );
+  app.route(
+    "/api/v1/staff/recipes",
+    createStaffRecipeRoutes({
+      db: opts.db,
+      sessionCookieName: opts.sessionCookieName,
+    }),
+  );
   app.route(
     "/api/v1/staff/media",
     createStaffMediaRoutes({
