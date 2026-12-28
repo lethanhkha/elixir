@@ -176,7 +176,7 @@ function HeroArtwork({
           )}
           <div className="pointer-events-none flex items-center gap-2 text-[11px] font-medium text-[var(--slate-muted)]">
             <Move3d className="h-3.5 w-3.5 text-[var(--coral)]" />
-            <span>Kéo xoay 360° · {slide.notes}</span>
+            <span>Di chuột hoặc kéo nghiêng 3D · {slide.notes}</span>
           </div>
         </>
       )}

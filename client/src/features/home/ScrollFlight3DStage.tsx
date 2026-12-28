@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
-import { buildPhotorealCup } from "./three/buildPhotorealCup";
-import { createStudioSoftboxEnvironment } from "./three/studioEnvironment";
+import { buildPhotoRealDrinkStage } from "./three/buildPhotoRealDrinkStage";
 
 export interface ScrollFlight3DStageProps {
   flavorColor: string;
@@ -65,9 +64,9 @@ function computeFitScale(
   const worldViewportH = 2 * Math.tan(fovRad / 2) * camera.position.z;
   const slotWorldH = (rectHeight / vh) * worldViewportH;
   const slotWorldW = (rectWidth / vh) * worldViewportH;
-  const byHeight = (slotWorldH * 0.64) / 2.45;
-  const byWidth = (slotWorldW * 0.56) / 2.2;
-  return THREE.MathUtils.clamp(Math.min(byHeight, byWidth), 0.58, 1.32);
+  const byHeight = (slotWorldH * 0.84) / 2.56;
+  const byWidth = (slotWorldW * 0.78) / 1.92;
+  return THREE.MathUtils.clamp(Math.min(byHeight, byWidth), 0.62, 1.48);
 }
 
 export function ScrollFlight3DStage({
@@ -78,7 +77,7 @@ export function ScrollFlight3DStage({
   onActiveChapterChange,
 }: ScrollFlight3DStageProps) {
   const canvasHostRef = useRef<HTMLDivElement | null>(null);
-  const cupCtrlRef = useRef<ReturnType<typeof buildPhotorealCup> | null>(null);
+  const cupCtrlRef = useRef<ReturnType<typeof buildPhotoRealDrinkStage> | null>(null);
   const prevFlavorRef = useRef({ color: flavorColor, tone: toneId });
   const chapterCbRef = useRef(onActiveChapterChange);
   const lastChapterRef = useRef(1);
@@ -137,21 +136,11 @@ export function ScrollFlight3DStage({
     renderer.setClearColor(0x000000, 0);
     host.appendChild(renderer.domElement);
 
-    // Custom virtual commercial studio softboxes for crisp vertical glass reflections
-    const studioEnv = createStudioSoftboxEnvironment(renderer);
-    scene.environment = studioEnv.texture;
-
-    // Directional key/rim accents complementing softbox IBL
-    const ambient = new THREE.AmbientLight(0xfffcf4, 0.55);
-    const keyLight = new THREE.DirectionalLight(0xffffff, 2.0);
-    keyLight.position.set(4.5, 6.0, 5.2);
-    const rimLight = new THREE.DirectionalLight(0xfff0d4, 1.35);
-    rimLight.position.set(-4.8, 2.6, -4.0);
-    const fillLight = new THREE.DirectionalLight(0xffe7d0, 0.65);
-    fillLight.position.set(0.5, -3.5, 4.0);
-    scene.add(ambient, keyLight, rimLight, fillLight);
-
-    const cup = buildPhotorealCup(flavorColor, toneId);
+    const cup = buildPhotoRealDrinkStage(
+      flavorColor,
+      toneId,
+      renderer.capabilities.getMaxAnisotropy(),
+    );
     cupCtrlRef.current = cup;
     scene.add(cup.root);
     scene.add(cup.shadowMesh);
@@ -344,11 +333,15 @@ export function ScrollFlight3DStage({
       if (dragRef.current.active) {
         const dx = e.clientX - dragRef.current.startX;
         const dy = e.clientY - dragRef.current.startY;
-        dragRef.current.targetYaw = dx * 0.014;
+        dragRef.current.targetYaw = THREE.MathUtils.clamp(
+          dx * 0.004,
+          -0.42,
+          0.42,
+        );
         dragRef.current.targetPitch = THREE.MathUtils.clamp(
-          dy * 0.006,
-          -0.35,
-          0.35,
+          dy * 0.003,
+          -0.22,
+          0.22,
         );
       }
     };
@@ -447,12 +440,12 @@ export function ScrollFlight3DStage({
 
       cup.root.position.copy(stagePos);
       cup.root.scale.setScalar(currentScale);
-      cup.root.rotation.z = currentTiltZ;
-      cup.root.rotation.x = currentPitchX;
+      cup.root.rotation.z = currentTiltZ * 0.55;
+      cup.root.rotation.x = currentPitchX * 0.35;
 
       cup.shadowMesh.position.set(
         stagePos.x,
-        stagePos.y - 1.38 * currentScale,
+        stagePos.y - 1.24 * currentScale,
         -0.4,
       );
       cup.shadowMesh.scale.setScalar(currentScale);
@@ -503,7 +496,6 @@ export function ScrollFlight3DStage({
       renderer.domElement.removeEventListener("webglcontextlost", onContextLost);
       cup.dispose();
       cupCtrlRef.current = null;
-      studioEnv.dispose();
       renderer.dispose();
       if (renderer.domElement.parentNode === host) {
         host.removeChild(renderer.domElement);
@@ -535,7 +527,7 @@ export function ScrollFlight3DStage({
       aria-label={`Mô hình 3D ly ${flavorName}`}
       className={
         flightEnabled
-          ? "pointer-events-none h-[340px] w-full lg:fixed lg:inset-0 lg:z-20 lg:h-screen lg:w-screen"
+          ? "pointer-events-none hidden lg:fixed lg:inset-0 lg:z-20 lg:block lg:h-screen lg:w-screen"
           : "pointer-events-none h-[340px] w-full"
       }
     />
