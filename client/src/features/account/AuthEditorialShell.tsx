@@ -1,5 +1,6 @@
 import { Award, Heart, Sparkles } from "lucide-react";
-import type { ReactNode } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { type PointerEvent, type ReactNode, useState } from "react";
 import { Link } from "react-router-dom";
 import { MemberPassCard } from "./MemberPassCard";
 
@@ -9,10 +10,13 @@ export interface AuthEditorialShellProps {
   subtitle: string;
   previewName?: string;
   previewUsername?: string;
+  readyHighlight?: boolean;
   drinkImage?: string;
   drinkAlt?: string;
   children: ReactNode;
 }
+
+const ARRIVAL_EASE: [number, number, number, number] = [0.16, 1, 0.3, 1];
 
 const PERKS = [
   {
@@ -38,19 +42,34 @@ export function AuthEditorialShell({
   subtitle,
   previewName = "",
   previewUsername = "",
+  readyHighlight = false,
   drinkImage = "/images/hero-3d/espresso.png",
   drinkAlt = "Ly đồ uống thủ công Elixir",
   children,
 }: AuthEditorialShellProps) {
+  const prefersReducedMotion = useReducedMotion() ?? false;
+  const [parallax, setParallax] = useState({ x: 0, y: 0 });
+
+  const onCounterMove = (e: PointerEvent<HTMLElement>) => {
+    if (prefersReducedMotion) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const nx = ((e.clientX - rect.left) / rect.width - 0.5) * 2;
+    const ny = ((e.clientY - rect.top) / rect.height - 0.5) * 2;
+    setParallax({ x: nx, y: ny });
+  };
+
+  const onCounterLeave = () => setParallax({ x: 0, y: 0 });
+
   return (
     <main className="mx-auto max-w-[1440px] px-4 py-8 sm:px-6 lg:px-10 lg:py-12">
       <div className="grid items-stretch gap-6 lg:grid-cols-12 lg:gap-8">
-        {/* Left column: Atmospheric bar counter & live interactive pass preview */}
+        {/* Left column: Atmospheric bar counter & dual-plane parallax pass + drink */}
         <section
           aria-label="Không gian thành viên Elixir Flavor Club"
+          onPointerMove={onCounterMove}
+          onPointerLeave={onCounterLeave}
           className="relative flex flex-col justify-between overflow-hidden bg-[#181A17] p-6 text-[#F5F1E8] sm:p-8 lg:col-span-7 lg:p-11"
         >
-          {/* Real studio bar background with warm dark scrim for guaranteed readability */}
           <img
             src="/images/brand/craft-bar.jpg"
             alt=""
@@ -62,7 +81,12 @@ export function AuthEditorialShell({
             className="pointer-events-none absolute inset-0 bg-gradient-to-br from-[#181A17]/90 via-[#181A17]/75 to-[#2A2018]/90"
           />
 
-          <div className="relative z-10 max-w-lg">
+          <motion.div
+            initial={prefersReducedMotion ? false : { opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.45, ease: ARRIVAL_EASE }}
+            className="relative z-10 max-w-lg"
+          >
             <h2 className="font-display text-2xl font-extrabold leading-tight tracking-tight text-[#F5F1E8] sm:text-3xl lg:text-4xl">
               {mode === "register"
                 ? "Sở hữu thẻ vị riêng của bạn"
@@ -78,24 +102,58 @@ export function AuthEditorialShell({
                   ? "Sử dụng mã khôi phục một lần được cấp khi đăng ký để đặt lại mật khẩu mới nhanh chóng."
                   : "Đăng nhập để xem sổ điểm tích lũy, đặt lại ly đồ uống yêu thích và theo dõi đơn hàng."}
             </p>
-          </div>
+          </motion.div>
 
-          {/* Centerpiece: Interactive Member Pass + real cutout drink */}
+          {/* Centerpiece: Dual-plane parallax Member Pass + real cutout drink */}
           <div className="relative z-10 my-8 flex items-center lg:my-10">
-            <div className="w-full max-w-md">
+            <motion.div
+              animate={
+                prefersReducedMotion
+                  ? undefined
+                  : { x: parallax.x * 6, y: parallax.y * 4 }
+              }
+              transition={{ type: "spring", stiffness: 160, damping: 24, mass: 0.4 }}
+              className="w-full max-w-md"
+            >
               <MemberPassCard
                 displayName={previewName}
                 username={previewUsername}
                 points={mode === "register" ? 0 : 85}
                 previewMode={mode === "register"}
+                readyHighlight={readyHighlight}
               />
-            </div>
+            </motion.div>
 
-            <img
-              src={drinkImage}
-              alt={drinkAlt}
-              className="pointer-events-none -ml-10 hidden h-72 w-auto shrink-0 select-none object-contain drop-shadow-[0_24px_32px_rgba(0,0,0,0.45)] sm:block lg:h-80 xl:-ml-6 xl:h-[22rem]"
-            />
+            <motion.div
+              animate={
+                prefersReducedMotion
+                  ? undefined
+                  : { x: -parallax.x * 12, y: -parallax.y * 8 }
+              }
+              transition={{ type: "spring", stiffness: 130, damping: 22, mass: 0.5 }}
+              className="-ml-10 hidden shrink-0 sm:block xl:-ml-6"
+            >
+              <AnimatePresence mode="wait">
+                <motion.img
+                  key={drinkImage}
+                  src={drinkImage}
+                  alt={drinkAlt}
+                  initial={
+                    prefersReducedMotion
+                      ? { opacity: 0 }
+                      : { opacity: 0, x: 16, scale: 0.96 }
+                  }
+                  animate={{ opacity: 1, x: 0, scale: 1 }}
+                  exit={
+                    prefersReducedMotion
+                      ? { opacity: 0 }
+                      : { opacity: 0, x: -12, scale: 0.97 }
+                  }
+                  transition={{ duration: 0.32, ease: ARRIVAL_EASE }}
+                  className="pointer-events-none h-72 w-auto select-none object-contain drop-shadow-[0_24px_32px_rgba(0,0,0,0.45)] lg:h-80 xl:h-[22rem]"
+                />
+              </AnimatePresence>
+            </motion.div>
           </div>
 
           {/* Bottom perks strip */}
@@ -131,36 +189,55 @@ export function AuthEditorialShell({
                 to="/account/login"
                 role="tab"
                 aria-selected={mode === "login"}
-                className={`-mb-px border-b-2 pb-3 text-sm font-semibold transition-colors ${
+                className={`relative pb-3 text-sm font-semibold transition-colors ${
                   mode === "login"
-                    ? "border-[var(--ink)] text-[var(--ink)]"
-                    : "border-transparent text-[var(--slate-muted)] hover:text-[var(--ink)]"
+                    ? "text-[var(--ink)]"
+                    : "text-[var(--slate-muted)] hover:text-[var(--ink)]"
                 }`}
               >
                 Đăng nhập
+                {mode === "login" && (
+                  <motion.span
+                    layoutId="auth-tab-underline"
+                    transition={{ duration: 0.28, ease: ARRIVAL_EASE }}
+                    className="absolute inset-x-0 -bottom-px h-0.5 bg-[var(--ink)]"
+                  />
+                )}
               </Link>
               <Link
                 to="/account/register"
                 role="tab"
                 aria-selected={mode === "register"}
-                className={`-mb-px border-b-2 pb-3 text-sm font-semibold transition-colors ${
+                className={`relative pb-3 text-sm font-semibold transition-colors ${
                   mode === "register"
-                    ? "border-[var(--ink)] text-[var(--ink)]"
-                    : "border-transparent text-[var(--slate-muted)] hover:text-[var(--ink)]"
+                    ? "text-[var(--ink)]"
+                    : "text-[var(--slate-muted)] hover:text-[var(--ink)]"
                 }`}
               >
                 Đăng ký thành viên
+                {mode === "register" && (
+                  <motion.span
+                    layoutId="auth-tab-underline"
+                    transition={{ duration: 0.28, ease: ARRIVAL_EASE }}
+                    className="absolute inset-x-0 -bottom-px h-0.5 bg-[var(--ink)]"
+                  />
+                )}
               </Link>
             </div>
           )}
 
-          <div>
+          <motion.div
+            key={mode}
+            initial={prefersReducedMotion ? false : { opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.28, ease: ARRIVAL_EASE }}
+          >
             <h1 className="font-display text-3xl font-extrabold tracking-tight text-[var(--ink)]">
               {title}
               <span className="text-[var(--coral)]">.</span>
             </h1>
             <p className="mt-2 text-sm text-[var(--slate-muted)]">{subtitle}</p>
-          </div>
+          </motion.div>
 
           <div className="mt-7">{children}</div>
         </section>

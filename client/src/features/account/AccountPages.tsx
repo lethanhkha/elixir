@@ -14,14 +14,17 @@ import {
   ShieldCheck,
   Trash2,
 } from "lucide-react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { type FormEvent, type ReactNode, useState } from "react";
-import { Link, NavLink, useNavigate } from "react-router-dom";
+import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { ElixirHeader } from "../../components/ElixirHeader";
 import { ProductImage } from "../../components/ProductImage";
 import { apiFetch } from "../../lib/api";
 import { useCartStore } from "../menu/cartStore";
 import { AuthEditorialShell } from "./AuthEditorialShell";
 import { MemberPassCard, getMemberTier } from "./MemberPassCard";
+
+const ARRIVAL_EASE: [number, number, number, number] = [0.16, 1, 0.3, 1];
 
 async function accountFetch<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await apiFetch<{ data: T }>(path, init);
@@ -122,6 +125,25 @@ function PasswordStrengthMeter({ value }: { value: string }) {
   );
 }
 
+function ErrorBanner({ message }: { message: string }) {
+  const prefersReducedMotion = useReducedMotion() ?? false;
+  return (
+    <motion.p
+      key={message}
+      initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, x: 0 }}
+      animate={
+        prefersReducedMotion
+          ? { opacity: 1 }
+          : { opacity: 1, x: [0, -6, 6, -4, 4, 0] }
+      }
+      transition={{ duration: 0.28, ease: ARRIVAL_EASE }}
+      className="border border-[var(--coral)] bg-[var(--coral-wash-bg)] px-3.5 py-2.5 text-xs font-medium text-[var(--ink)]"
+    >
+      {message}
+    </motion.p>
+  );
+}
+
 function CopyCodeButton({ code }: { code: string }) {
   const [copied, setCopied] = useState(false);
 
@@ -139,19 +161,35 @@ function CopyCodeButton({ code }: { code: string }) {
     <button
       type="button"
       onClick={handleCopy}
-      className="inline-flex items-center gap-1.5 border border-[var(--hairline-strong)] bg-[var(--cream)] px-3 py-1.5 text-xs font-semibold text-[var(--ink)] transition-colors hover:bg-[var(--stone-tint)]"
+      className="inline-flex items-center gap-1.5 border border-[var(--hairline-strong)] bg-[var(--cream)] px-3 py-1.5 text-xs font-semibold text-[var(--ink)] transition-colors hover:bg-[var(--stone-tint)] active:scale-[0.985]"
     >
-      {copied ? (
-        <>
-          <Check className="h-3.5 w-3.5 text-emerald-700" />
-          <span className="text-emerald-700">Đã sao chép</span>
-        </>
-      ) : (
-        <>
-          <Copy className="h-3.5 w-3.5" />
-          <span>Sao chép mã</span>
-        </>
-      )}
+      <AnimatePresence mode="wait" initial={false}>
+        {copied ? (
+          <motion.span
+            key="copied"
+            initial={{ opacity: 0, scale: 0.85 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.85 }}
+            transition={{ duration: 0.15 }}
+            className="inline-flex items-center gap-1.5 text-emerald-700"
+          >
+            <Check className="h-3.5 w-3.5" />
+            <span>Đã sao chép</span>
+          </motion.span>
+        ) : (
+          <motion.span
+            key="copy"
+            initial={{ opacity: 0, scale: 0.85 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.85 }}
+            transition={{ duration: 0.15 }}
+            className="inline-flex items-center gap-1.5"
+          >
+            <Copy className="h-3.5 w-3.5" />
+            <span>Sao chép mã</span>
+          </motion.span>
+        )}
+      </AnimatePresence>
     </button>
   );
 }
@@ -163,9 +201,23 @@ function RecoveryTicket({
   code: string;
   onContinue: () => void;
 }) {
+  const prefersReducedMotion = useReducedMotion() ?? false;
   return (
     <div className="space-y-5">
-      <div className="relative border border-[var(--hairline-strong)] bg-[var(--stone-tint)]/55 p-6">
+      <motion.div
+        initial={
+          prefersReducedMotion
+            ? { opacity: 0 }
+            : { opacity: 0, clipPath: "inset(0 0 100% 0)", y: -8 }
+        }
+        animate={
+          prefersReducedMotion
+            ? { opacity: 1 }
+            : { opacity: 1, clipPath: "inset(0 0 0% 0)", y: 0 }
+        }
+        transition={{ duration: 0.48, ease: ARRIVAL_EASE }}
+        className="relative border border-[var(--hairline-strong)] bg-[var(--stone-tint)]/55 p-6"
+      >
         <div className="flex items-start gap-3">
           <span className="flex h-9 w-9 shrink-0 items-center justify-center bg-[var(--ink)] text-[var(--cream)]">
             <ShieldCheck className="h-5 w-5" />
@@ -193,12 +245,12 @@ function RecoveryTicket({
         <button
           type="button"
           onClick={onContinue}
-          className="inline-flex w-full items-center justify-center gap-2 bg-[var(--ink)] px-4 py-3 text-sm font-semibold text-[var(--cream)] transition-opacity hover:opacity-90"
+          className="group inline-flex w-full items-center justify-center gap-2 bg-[var(--ink)] px-4 py-3 text-sm font-semibold text-[var(--cream)] transition-all hover:opacity-90 active:scale-[0.985]"
         >
           <span>Vào trang tài khoản</span>
-          <ArrowRight className="h-4 w-4 text-[var(--coral)]" />
+          <ArrowRight className="h-4 w-4 text-[var(--coral)] transition-transform group-hover:translate-x-0.5" />
         </button>
-      </div>
+      </motion.div>
     </div>
   );
 }
@@ -213,6 +265,7 @@ function MemberPortalHero({
   children?: ReactNode;
 }) {
   const navigate = useNavigate();
+  const location = useLocation();
   const queryClient = useQueryClient();
 
   const profileQuery = useQuery({
@@ -305,27 +358,37 @@ function MemberPortalHero({
             aria-label="Điều hướng tài khoản thành viên"
             className="flex gap-1 overflow-x-auto border-t border-[var(--hairline)] pt-0"
           >
-            {navItems.map((item) => (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                end={item.end}
-                className={({ isActive }) =>
-                  `-mb-px inline-flex shrink-0 items-center gap-2 border-b-2 px-4 py-3.5 text-sm font-semibold transition-colors ${
-                    isActive
-                      ? "border-[var(--ink)] text-[var(--ink)]"
-                      : "border-transparent text-[var(--slate-muted)] hover:text-[var(--ink)]"
-                  }`
-                }
-              >
-                <span>{item.label}</span>
-                {item.count !== undefined && (
-                  <span className="bg-[var(--ink)]/8 px-1.5 py-0.5 font-mono text-[11px] tabular-nums text-[var(--ink)]">
-                    {item.count}
-                  </span>
-                )}
-              </NavLink>
-            ))}
+            {navItems.map((item) => {
+              const isCurrent = item.end
+                ? location.pathname === item.to
+                : location.pathname.startsWith(item.to);
+              return (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  end={item.end}
+                  className={`relative inline-flex shrink-0 items-center gap-2 px-4 py-3.5 text-sm font-semibold transition-colors ${
+                    isCurrent
+                      ? "text-[var(--ink)]"
+                      : "text-[var(--slate-muted)] hover:text-[var(--ink)]"
+                  }`}
+                >
+                  <span>{item.label}</span>
+                  {item.count !== undefined && (
+                    <span className="bg-[var(--ink)]/8 px-1.5 py-0.5 font-mono text-[11px] tabular-nums text-[var(--ink)]">
+                      {item.count}
+                    </span>
+                  )}
+                  {isCurrent && (
+                    <motion.span
+                      layoutId="member-nav-underline"
+                      transition={{ duration: 0.28, ease: ARRIVAL_EASE }}
+                      className="absolute inset-x-0 bottom-0 h-0.5 bg-[var(--ink)]"
+                    />
+                  )}
+                </NavLink>
+              );
+            })}
           </nav>
         </div>
       </section>
@@ -369,11 +432,7 @@ export function AccountLoginPage() {
         drinkAlt="Ly cà phê sữa đá Elixir"
       >
         <form onSubmit={onSubmit} className="space-y-5">
-          {error && (
-            <p className="border border-[var(--coral)] bg-[var(--coral-wash-bg)] px-3.5 py-2.5 text-xs font-medium text-[var(--ink)]">
-              {error}
-            </p>
-          )}
+          {error && <ErrorBanner message={error} />}
 
           <div>
             <label
@@ -437,10 +496,10 @@ export function AccountLoginPage() {
           <button
             type="submit"
             disabled={mutation.isPending}
-            className="inline-flex w-full items-center justify-center gap-2 bg-[var(--ink)] px-4 py-3 text-sm font-semibold text-[var(--cream)] transition-opacity hover:opacity-90 disabled:opacity-60"
+            className="group inline-flex w-full items-center justify-center gap-2 bg-[var(--ink)] px-4 py-3 text-sm font-semibold text-[var(--cream)] transition-all hover:opacity-90 active:scale-[0.985] disabled:opacity-60"
           >
             <span>{mutation.isPending ? "Đang đăng nhập..." : "Đăng nhập"}</span>
-            <ArrowRight className="h-4 w-4 text-[var(--coral)]" />
+            <ArrowRight className="h-4 w-4 text-[var(--coral)] transition-transform group-hover:translate-x-0.5" />
           </button>
 
           <p className="pt-1 text-center text-xs text-[var(--slate-muted)]">
@@ -492,6 +551,7 @@ export function AccountRegisterPage() {
         subtitle="Mở thẻ thành viên Elixir miễn phí để tích điểm và lưu công thức yêu thích."
         previewName={displayName}
         previewUsername={username}
+        readyHighlight={password.length >= 12}
         drinkImage="/images/hero-3d/mango.png"
         drinkAlt="Ly trà xoài Elixir"
       >
@@ -582,10 +642,10 @@ export function AccountRegisterPage() {
             <button
               type="submit"
               disabled={mutation.isPending}
-              className="mt-2 inline-flex w-full items-center justify-center gap-2 bg-[var(--ink)] px-4 py-3 text-sm font-semibold text-[var(--cream)] transition-opacity hover:opacity-90 disabled:opacity-60"
+              className="group mt-2 inline-flex w-full items-center justify-center gap-2 bg-[var(--ink)] px-4 py-3 text-sm font-semibold text-[var(--cream)] transition-all hover:opacity-90 active:scale-[0.985] disabled:opacity-60"
             >
               <span>{mutation.isPending ? "Đang tạo..." : "Đăng ký"}</span>
-              <ArrowRight className="h-4 w-4 text-[var(--coral)]" />
+              <ArrowRight className="h-4 w-4 text-[var(--coral)] transition-transform group-hover:translate-x-0.5" />
             </button>
 
             <p className="pt-1 text-center text-xs text-[var(--slate-muted)]">
@@ -748,6 +808,7 @@ export function AccountRecoverPage() {
 }
 
 export function AccountProfilePage() {
+  const prefersReducedMotion = useReducedMotion() ?? false;
   const navigate = useNavigate();
   const { addItem } = useCartStore();
   const [currentPassword, setCurrentPassword] = useState("");
@@ -873,24 +934,34 @@ export function AccountProfilePage() {
               <span className="text-[var(--coral)]">.</span>
             </h2>
             <div className="mt-7 grid gap-6 md:grid-cols-3">
-              {showcases.map((s) => (
-                <article
+              {showcases.map((s, idx) => (
+                <motion.article
                   key={s.title}
-                  className="overflow-hidden border border-[var(--hairline)] bg-[var(--cream)]"
+                  initial={prefersReducedMotion ? false : { opacity: 0, y: 12 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true, amount: 0.25 }}
+                  transition={{
+                    duration: 0.36,
+                    delay: prefersReducedMotion ? 0 : Math.min(idx * 0.06, 0.18),
+                    ease: ARRIVAL_EASE,
+                  }}
+                  className="group overflow-hidden border border-[var(--hairline)] bg-[var(--cream)]"
                 >
-                  <img
-                    src={s.image}
-                    alt={s.title}
-                    className="h-56 w-full object-cover"
-                    loading="lazy"
-                  />
+                  <div className="overflow-hidden">
+                    <img
+                      src={s.image}
+                      alt={s.title}
+                      className="h-56 w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.04]"
+                      loading="lazy"
+                    />
+                  </div>
                   <div className="p-5">
                     <h3 className="font-display text-lg font-bold">{s.title}</h3>
                     <p className="mt-1.5 text-sm text-[var(--slate-muted)]">
                       {s.body}
                     </p>
                   </div>
-                </article>
+                </motion.article>
               ))}
             </div>
           </section>
@@ -1159,6 +1230,7 @@ export function AccountProfilePage() {
 }
 
 export function AccountOrdersPage() {
+  const prefersReducedMotion = useReducedMotion() ?? false;
   const { data } = useQuery({
     queryKey: ["me-orders"],
     queryFn: () => accountFetch<MemberOrderRow[]>("/api/v1/me/orders"),
@@ -1190,9 +1262,16 @@ export function AccountOrdersPage() {
             </div>
           ) : (
             <div className="grid gap-4 md:grid-cols-2">
-              {(data ?? []).map((o) => (
-                <article
+              {(data ?? []).map((o, idx) => (
+                <motion.article
                   key={o.id}
+                  initial={prefersReducedMotion ? false : { opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{
+                    duration: 0.32,
+                    delay: prefersReducedMotion ? 0 : Math.min(idx * 0.04, 0.22),
+                    ease: ARRIVAL_EASE,
+                  }}
                   className="flex flex-col justify-between border border-[var(--hairline)] bg-[var(--cream)] p-5 transition-colors hover:bg-[var(--stone-tint)]/35"
                 >
                   <div>
@@ -1236,7 +1315,7 @@ export function AccountOrdersPage() {
                       <ArrowRight className="h-3.5 w-3.5" />
                     </Link>
                   </div>
-                </article>
+                </motion.article>
               ))}
             </div>
           )}
@@ -1247,6 +1326,7 @@ export function AccountOrdersPage() {
 }
 
 export function AccountDrinksPage() {
+  const prefersReducedMotion = useReducedMotion() ?? false;
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { addItem } = useCartStore();
@@ -1308,10 +1388,17 @@ export function AccountDrinksPage() {
             </div>
           ) : (
             <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-              {(data ?? []).map((d) => (
-                <article
+              {(data ?? []).map((d, idx) => (
+                <motion.article
                   key={d.id}
-                  className="flex flex-col justify-between overflow-hidden border border-[var(--hairline)] bg-[var(--cream)]"
+                  initial={prefersReducedMotion ? false : { opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{
+                    duration: 0.32,
+                    delay: prefersReducedMotion ? 0 : Math.min(idx * 0.04, 0.22),
+                    ease: ARRIVAL_EASE,
+                  }}
+                  className="group flex flex-col justify-between overflow-hidden border border-[var(--hairline)] bg-[var(--cream)]"
                 >
                   <div>
                     <div className="flex gap-4 p-5">
@@ -1320,6 +1407,7 @@ export function AccountDrinksPage() {
                           imageKey={d.imageKey}
                           name={d.productName}
                           className="h-full w-full"
+                          imgClassName="transition-transform duration-500 ease-out group-hover:scale-[1.04]"
                         />
                       </div>
                       <div className="min-w-0 flex-1">
@@ -1377,7 +1465,7 @@ export function AccountDrinksPage() {
                       <span>Xóa</span>
                     </button>
                   </div>
-                </article>
+                </motion.article>
               ))}
             </div>
           )}
@@ -1388,6 +1476,7 @@ export function AccountDrinksPage() {
 }
 
 export function AccountPointsPage() {
+  const prefersReducedMotion = useReducedMotion() ?? false;
   const { data } = useQuery({
     queryKey: ["me-loyalty"],
     queryFn: () => accountFetch<LoyaltyData>("/api/v1/me/loyalty"),
@@ -1432,9 +1521,12 @@ export function AccountPointsPage() {
                 </span>
               </div>
               <div className="h-2 w-full overflow-hidden bg-[var(--ink)]/10">
-                <div
-                  className="h-full bg-[var(--coral)] transition-all duration-500"
-                  style={{ width: `${tier.progressPct}%` }}
+                <motion.div
+                  initial={prefersReducedMotion ? false : { scaleX: 0 }}
+                  animate={{ scaleX: tier.progressPct / 100 }}
+                  transition={{ duration: 0.65, ease: ARRIVAL_EASE }}
+                  style={{ transformOrigin: "left" }}
+                  className="h-full w-full bg-[var(--coral)]"
                 />
               </div>
               <div className="flex justify-between font-mono text-[11px] text-[var(--slate-muted)]">
@@ -1460,11 +1552,18 @@ export function AccountPointsPage() {
               </div>
             ) : (
               <div className="divide-y divide-[var(--hairline)]">
-                {(data?.entries ?? []).map((e) => {
+                {(data?.entries ?? []).map((e, idx) => {
                   const isPositive = e.signedPoints >= 0;
                   return (
-                    <div
+                    <motion.div
                       key={e.id}
+                      initial={prefersReducedMotion ? false : { opacity: 0, y: 8 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{
+                        duration: 0.28,
+                        delay: prefersReducedMotion ? 0 : Math.min(idx * 0.035, 0.2),
+                        ease: ARRIVAL_EASE,
+                      }}
                       className="flex flex-wrap items-center justify-between gap-4 px-6 py-4"
                     >
                       <div className="flex items-start gap-3">
@@ -1490,7 +1589,7 @@ export function AccountPointsPage() {
                       >
                         {isPositive ? `+${e.signedPoints}` : e.signedPoints}
                       </span>
-                    </div>
+                    </motion.div>
                   );
                 })}
               </div>

@@ -1,5 +1,5 @@
-import { useReducedMotion } from "motion/react";
-import { type PointerEvent, useState } from "react";
+import { animate, motion, useReducedMotion } from "motion/react";
+import { type PointerEvent, useEffect, useRef, useState } from "react";
 
 export interface MemberPassCardProps {
   displayName: string;
@@ -7,8 +7,11 @@ export interface MemberPassCardProps {
   points?: number;
   memberSince?: string | null;
   previewMode?: boolean;
+  readyHighlight?: boolean;
   className?: string;
 }
+
+const ARRIVAL_EASE: [number, number, number, number] = [0.16, 1, 0.3, 1];
 
 export function getMemberTier(points: number): {
   label: string;
@@ -52,13 +55,33 @@ export function MemberPassCard({
   points = 0,
   memberSince,
   previewMode = false,
+  readyHighlight = false,
   className = "",
 }: MemberPassCardProps) {
   const prefersReducedMotion = useReducedMotion() ?? false;
   const [tilt, setTilt] = useState({ rx: 0, ry: 0, gx: 50, gy: 35, active: false });
+  const [displayPoints, setDisplayPoints] = useState(points);
+  const prevPointsRef = useRef(points);
+
+  useEffect(() => {
+    if (prefersReducedMotion) {
+      setDisplayPoints(points);
+      prevPointsRef.current = points;
+      return;
+    }
+    const from = prevPointsRef.current;
+    prevPointsRef.current = points;
+    const controls = animate(from, points, {
+      duration: 0.45,
+      ease: ARRIVAL_EASE,
+      onUpdate: (latest) => setDisplayPoints(Math.round(latest)),
+    });
+    return () => controls.stop();
+  }, [points, prefersReducedMotion]);
 
   const tier = getMemberTier(points);
-  const resolvedName = displayName.trim() || (previewMode ? "Tên của bạn" : "Thành viên Elixir");
+  const resolvedName =
+    displayName.trim() || (previewMode ? "Tên của bạn" : "Thành viên Elixir");
   const resolvedHandle = username?.trim()
     ? `@${username.trim().replace(/^@/, "")}`
     : previewMode
@@ -87,7 +110,10 @@ export function MemberPassCard({
   };
 
   return (
-    <div
+    <motion.div
+      initial={prefersReducedMotion ? false : { opacity: 0, y: 14, scale: 0.985 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      transition={{ duration: 0.52, ease: ARRIVAL_EASE }}
       onPointerMove={onPointerMove}
       onPointerLeave={onPointerLeave}
       style={{ perspective: "900px" }}
@@ -99,11 +125,26 @@ export function MemberPassCard({
             ? undefined
             : `rotateX(${tilt.rx}deg) rotateY(${tilt.ry}deg)`,
           transition: tilt.active
-            ? "transform 110ms ease-out"
-            : "transform 480ms cubic-bezier(0.22, 1, 0.36, 1)",
+            ? "transform 110ms ease-out, border-color 300ms ease, box-shadow 300ms ease"
+            : "transform 480ms cubic-bezier(0.22, 1, 0.36, 1), border-color 300ms ease, box-shadow 300ms ease",
         }}
-        className="relative overflow-hidden border border-[#F5F1E8]/20 bg-[#1B1D1A] p-6 text-[#F5F1E8] shadow-[0_24px_48px_-16px_rgba(20,18,14,0.45)] sm:p-7"
+        className={`relative overflow-hidden border bg-[#1B1D1A] p-6 text-[#F5F1E8] sm:p-7 ${
+          readyHighlight
+            ? "border-[#EBC484]/70 shadow-[0_24px_48px_-14px_rgba(235,196,132,0.24)]"
+            : "border-[#F5F1E8]/20 shadow-[0_24px_48px_-16px_rgba(20,18,14,0.45)]"
+        }`}
       >
+        {/* Single authored foil sheen sweep on mount */}
+        {!prefersReducedMotion && (
+          <motion.div
+            aria-hidden="true"
+            initial={{ x: "-120%", opacity: 0 }}
+            animate={{ x: "160%", opacity: [0, 0.65, 0] }}
+            transition={{ duration: 0.95, delay: 0.25, ease: ARRIVAL_EASE }}
+            className="pointer-events-none absolute inset-y-0 left-0 w-1/2 -skew-x-12 bg-gradient-to-r from-transparent via-[#F2D399]/22 to-transparent"
+          />
+        )}
+
         {/* Warm foil sheen tracking cursor */}
         <div
           aria-hidden="true"
@@ -137,8 +178,14 @@ export function MemberPassCard({
               </div>
             </div>
 
-            <span className="shrink-0 whitespace-nowrap border border-[#EBC484]/45 bg-[#EBC484]/12 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#F2D399]">
-              {tier.label}
+            <span
+              className={`shrink-0 whitespace-nowrap border px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] transition-colors duration-300 ${
+                readyHighlight
+                  ? "border-[#EBC484] bg-[#EBC484]/25 text-[#FFF0D1]"
+                  : "border-[#EBC484]/45 bg-[#EBC484]/12 text-[#F2D399]"
+              }`}
+            >
+              {readyHighlight && previewMode ? "Sẵn sàng phát hành" : tier.label}
             </span>
           </div>
 
@@ -148,7 +195,7 @@ export function MemberPassCard({
               <p className="text-[10px] uppercase tracking-[0.16em] text-[#E6DFD2]/65">
                 {previewMode ? "Xem trước thẻ thành viên" : "Chủ thẻ"}
               </p>
-              <p className="mt-1 truncate font-display text-xl font-bold tracking-tight text-[#F5F1E8] sm:text-2xl">
+              <p className="mt-1 truncate font-display text-xl font-bold tracking-tight text-[#F5F1E8] transition-colors duration-200 sm:text-2xl">
                 {resolvedName}
               </p>
               {resolvedHandle && (
@@ -163,7 +210,7 @@ export function MemberPassCard({
                 Số dư
               </p>
               <p className="mt-0.5 font-display text-2xl font-extrabold tabular-nums text-[#F2D399] sm:text-3xl">
-                {points}
+                {displayPoints}
               </p>
               <p className="text-[10px] uppercase tracking-[0.14em] text-[#E6DFD2]/70">
                 điểm
@@ -171,7 +218,7 @@ export function MemberPassCard({
             </div>
           </div>
 
-          {/* Tier progress bar */}
+          {/* Tier progress bar using GPU-friendly scaleX */}
           <div className="space-y-1.5 border-t border-[#F5F1E8]/12 pt-3.5">
             <div className="flex items-center justify-between text-[11px] text-[#E6DFD2]/80">
               <span>
@@ -184,14 +231,17 @@ export function MemberPassCard({
               </span>
             </div>
             <div className="h-1.5 w-full overflow-hidden bg-[#F5F1E8]/12">
-              <div
-                className="h-full bg-[#EBC484] transition-all duration-500 ease-out"
-                style={{ width: `${tier.progressPct}%` }}
+              <motion.div
+                initial={prefersReducedMotion ? false : { scaleX: 0 }}
+                animate={{ scaleX: tier.progressPct / 100 }}
+                transition={{ duration: 0.65, ease: ARRIVAL_EASE }}
+                style={{ transformOrigin: "left" }}
+                className="h-full w-full bg-[#EBC484]"
               />
             </div>
           </div>
         </div>
       </div>
-    </div>
+    </motion.div>
   );
 }
